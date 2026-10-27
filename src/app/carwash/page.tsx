@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import {
   ArrowLeft,
@@ -18,11 +18,20 @@ import {
 import { CARWASH_SERVICES, VEHICLE_TYPES } from '@/data/mockData';
 import { CarwashService, VehicleType } from '@/types';
 import { createWhatsAppUrl, formatPrice } from '@/utils/whatsapp';
-import { createCarwashAppointment } from '@/lib/supabase';
+import { getStoredCarwashServices, saveCarwashAppointment } from '@/lib/adminStore';
 
 export default function CarwashPage() {
+  const [services, setServices] = useState<CarwashService[]>(CARWASH_SERVICES);
   const [selectedVehicle, setSelectedVehicle] = useState<VehicleType>(VEHICLE_TYPES[0]);
   const [selectedService, setSelectedService] = useState<CarwashService>(CARWASH_SERVICES[0]);
+
+  useEffect(() => {
+    const loaded = getStoredCarwashServices();
+    if (loaded && loaded.length > 0) {
+      setServices(loaded);
+      setSelectedService(loaded[0]);
+    }
+  }, []);
   const [selectedDate, setSelectedDate] = useState<string>('Hoy, ' + new Date().toLocaleDateString('es-AR', { weekday: 'short', day: 'numeric', month: 'short' }));
   const [selectedTime, setSelectedTime] = useState<string>('14:30');
   
@@ -70,7 +79,7 @@ export default function CarwashPage() {
     const isoDate = today.toISOString().split('T')[0];
 
     try {
-      await createCarwashAppointment({
+      saveCarwashAppointment({
         id: appointmentId,
         client_name: clientName.trim(),
         client_phone: clientPhone.trim(),
@@ -85,6 +94,7 @@ export default function CarwashPage() {
         total_price: totalPrice,
         status: 'pendiente',
         notes: `${selectedDate} | ${notes.trim() || 'Sin notas especiales'}`,
+        created_at: new Date().toISOString(),
       });
 
       setConfirmedId(appointmentId);
@@ -250,7 +260,7 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Car Was
               </div>
 
               <div className="space-y-3">
-                {CARWASH_SERVICES.map((srv) => {
+                {services.map((srv) => {
                   const isSelected = selectedService.id === srv.id;
                   const price = Math.round(srv.basePrice * selectedVehicle.surchargeMultiplier);
 

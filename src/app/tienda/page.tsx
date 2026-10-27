@@ -21,14 +21,23 @@ import {
 import { STORE_PRODUCTS } from '@/data/mockData';
 import { CartItem, Product } from '@/types';
 import { createWhatsAppUrl, formatPrice } from '@/utils/whatsapp';
-import { createShopOrder } from '@/lib/supabase';
+import { getStoredProducts, saveShopOrder } from '@/lib/adminStore';
 
 export default function TiendaPage() {
+  const [products, setProducts] = useState<Product[]>(STORE_PRODUCTS);
   const [selectedCategory, setSelectedCategory] = useState<string>('todos');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
   const [isCartOpen, setIsCartOpen] = useState<boolean>(false);
   const [addedProductId, setAddedProductId] = useState<string | null>(null);
+
+  // Load products from store
+  useEffect(() => {
+    const loaded = getStoredProducts();
+    if (loaded && loaded.length > 0) {
+      setProducts(loaded);
+    }
+  }, []);
 
   // Checkout form
   const [deliveryType, setDeliveryType] = useState<'local' | 'envio'>('local');
@@ -87,7 +96,7 @@ export default function TiendaPage() {
   ];
 
   // Filtering
-  const filteredProducts = STORE_PRODUCTS.filter((p) => {
+  const filteredProducts = products.filter((p) => {
     const matchesCat = selectedCategory === 'todos' || p.category === selectedCategory;
     const matchesSearch =
       p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -132,21 +141,20 @@ export default function TiendaPage() {
         subtotal: item.product.price * item.quantity,
       }));
 
-      await createShopOrder(
-        {
-          id: orderId,
-          client_name: clientName.trim(),
-          client_phone: clientPhone.trim(),
-          delivery_type: deliveryType,
-          delivery_address: deliveryType === 'envio' ? clientAddress.trim() : undefined,
-          delivery_cost: deliveryCost,
-          subtotal: subtotal,
-          total: total,
-          status: 'pendiente',
-          notes: clientNotes.trim() || undefined,
-        },
-        orderItemsToSave
-      );
+      saveShopOrder({
+        id: orderId,
+        client_name: clientName.trim(),
+        client_phone: clientPhone.trim(),
+        delivery_type: deliveryType,
+        delivery_address: deliveryType === 'envio' ? clientAddress.trim() : undefined,
+        delivery_cost: deliveryCost,
+        subtotal: subtotal,
+        total: total,
+        status: 'pendiente',
+        notes: clientNotes.trim() || undefined,
+        created_at: new Date().toISOString(),
+        items: orderItemsToSave,
+      });
 
       setConfirmedOrderId(orderId);
 

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import {
   ArrowLeft,
@@ -17,11 +17,31 @@ import {
 import { BARBER_SERVICES, BARBER_STAFF } from '@/data/mockData';
 import { BarberService, BarberStaff } from '@/types';
 import { createWhatsAppUrl, formatPrice } from '@/utils/whatsapp';
-import { createBarberAppointment } from '@/lib/supabase';
+import {
+  getStoredBarberServices,
+  getStoredBarberStaff,
+  saveBarberAppointment,
+} from '@/lib/adminStore';
 
 export default function BarberiaPage() {
+  const [services, setServices] = useState<BarberService[]>(BARBER_SERVICES);
+  const [staffList, setStaffList] = useState<BarberStaff[]>(BARBER_STAFF);
+
   const [selectedService, setSelectedService] = useState<BarberService>(BARBER_SERVICES[0]);
   const [selectedStaff, setSelectedStaff] = useState<BarberStaff | null>(BARBER_STAFF[0]);
+
+  useEffect(() => {
+    const loadedServices = getStoredBarberServices();
+    const loadedStaff = getStoredBarberStaff();
+    if (loadedServices && loadedServices.length > 0) {
+      setServices(loadedServices);
+      setSelectedService(loadedServices[0]);
+    }
+    if (loadedStaff && loadedStaff.length > 0) {
+      setStaffList(loadedStaff);
+      setSelectedStaff(loadedStaff[0]);
+    }
+  }, []);
   const [selectedDate, setSelectedDate] = useState<string>(
     'Hoy, ' + new Date().toLocaleDateString('es-AR', { weekday: 'short', day: 'numeric', month: 'short' })
   );
@@ -57,7 +77,7 @@ export default function BarberiaPage() {
     const today = new Date().toISOString().split('T')[0];
 
     try {
-      await createBarberAppointment({
+      saveBarberAppointment({
         id: appointmentId,
         client_name: clientName.trim(),
         client_phone: clientPhone.trim(),
@@ -68,6 +88,7 @@ export default function BarberiaPage() {
         price: selectedService.price,
         status: 'pendiente',
         notes: `${selectedDate} | Barbero: ${selectedStaff?.name || 'Cualquiera'} | ${styleNotes.trim() || 'Sin notas'}`,
+        created_at: new Date().toISOString(),
       });
 
       setConfirmedId(appointmentId);
@@ -184,7 +205,7 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Barber 
               </div>
 
               <div className="space-y-3">
-                {BARBER_SERVICES.map((srv) => {
+                {services.map((srv) => {
                   const isSelected = selectedService.id === srv.id;
                   return (
                     <div
@@ -228,7 +249,7 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Barber 
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                {BARBER_STAFF.map((staff) => {
+                {staffList.map((staff) => {
                   const isSelected = selectedStaff?.id === staff.id;
                   return (
                     <div
