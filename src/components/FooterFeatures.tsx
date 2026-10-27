@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import Link from 'next/link';
 import { ShieldCheck, Clock, MapPin, Instagram } from 'lucide-react';
 
 export const FooterFeatures: React.FC = () => {
@@ -100,6 +101,15 @@ export const FooterFeatures: React.FC = () => {
               <Instagram className="w-3.5 h-3.5" />
               <span className="text-[11px]">Barber</span>
             </a>
+
+            {/* Admin Back-Office Link */}
+            <Link
+              href="/admin"
+              className="text-[11px] text-gray-500 hover:text-white transition-colors ml-2 pl-2 border-l border-white/10"
+              title="Panel de Administración y Base de Datos"
+            >
+              Gestión ↗
+            </Link>
           </div>
         </div>
 

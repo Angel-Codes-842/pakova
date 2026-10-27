@@ -21,6 +21,7 @@ import {
 import { STORE_PRODUCTS } from '@/data/mockData';
 import { CartItem, Product } from '@/types';
 import { createWhatsAppUrl, formatPrice } from '@/utils/whatsapp';
+import { createShopOrder } from '@/lib/supabase';
 
 export default function TiendaPage() {
   const [selectedCategory, setSelectedCategory] = useState<string>('todos');
@@ -100,48 +101,89 @@ export default function TiendaPage() {
   const deliveryCost = deliveryType === 'envio' ? 3500 : 0;
   const total = subtotal + deliveryCost;
 
-  // Build structured WhatsApp message for purchase completion
-  const itemsText = cartItems
-    .map(
-      (item, idx) =>
-        `${idx + 1}. *${item.product.name}*\n   • Cantidad: ${item.quantity} | Subtotal: ${formatPrice(
-          item.product.price * item.quantity
-        )}`
-    )
-    .join('\n');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [confirmedOrderId, setConfirmedOrderId] = useState<string | null>(null);
 
-  const whatsappMessage = `
+  const handleCheckoutSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (cartItems.length === 0) {
+      alert('Tu carrito está vacío. Agrega productos antes de finalizar.');
+      return;
+    }
+    if (!clientName.trim() || !clientPhone.trim()) {
+      alert('Por favor ingresa tu Nombre y Teléfono antes de finalizar por WhatsApp.');
+      return;
+    }
+    if (deliveryType === 'envio' && !clientAddress.trim()) {
+      alert('Por favor ingresa tu dirección de entrega para el envío a domicilio.');
+      return;
+    }
+
+    setIsSubmitting(true);
+    const orderId = `PAK-ORD-${Math.floor(1000 + Math.random() * 9000)}`;
+
+    try {
+      const orderItemsToSave = cartItems.map((item) => ({
+        order_id: orderId,
+        product_id: item.product.id,
+        product_name: item.product.name,
+        quantity: item.quantity,
+        unit_price: item.product.price,
+        subtotal: item.product.price * item.quantity,
+      }));
+
+      await createShopOrder(
+        {
+          id: orderId,
+          client_name: clientName.trim(),
+          client_phone: clientPhone.trim(),
+          delivery_type: deliveryType,
+          delivery_address: deliveryType === 'envio' ? clientAddress.trim() : undefined,
+          delivery_cost: deliveryCost,
+          subtotal: subtotal,
+          total: total,
+          status: 'pendiente',
+          notes: clientNotes.trim() || undefined,
+        },
+        orderItemsToSave
+      );
+
+      setConfirmedOrderId(orderId);
+
+      const itemsSummary = cartItems
+        .map(
+          (item, idx) =>
+            `${idx + 1}. *${item.product.name}*\n   • Cantidad: ${item.quantity} | Subtotal: ${formatPrice(
+              item.product.price * item.quantity
+            )}`
+        )
+        .join('\n');
+
+      const whatsappMessage = `
 *NUEVO PEDIDO — TELEPHONE SHOP* 🛍️✨
+• *ID Pedido:* #${orderId}
 -----------------------------------------
-• *Cliente:* ${clientName || 'Sin especificar'}
-• *Teléfono:* ${clientPhone || 'Sin especificar'}
+• *Cliente:* ${clientName.trim()}
+• *Teléfono:* ${clientPhone.trim()}
 • *Modalidad:* ${deliveryType === 'local' ? 'Retiro en el local (Pakova)' : 'Envío a domicilio (+ $3.500)'}
-${deliveryType === 'envio' && clientAddress ? `• *Dirección de Entrega:* ${clientAddress}\n` : ''}
+${deliveryType === 'envio' && clientAddress.trim() ? `• *Dirección de Entrega:* ${clientAddress.trim()}\n` : ''}
 *PRODUCTOS SELECCIONADOS:*
-${itemsText || 'Sin productos'}
+${itemsSummary}
 
 -----------------------------------------
 • *Subtotal:* ${formatPrice(subtotal)}
 ${deliveryType === 'envio' ? `• *Envío:* $3.500\n` : ''}• *TOTAL FINAL:* ${formatPrice(total)}
-${clientNotes ? `• *Notas:* ${clientNotes}\n` : ''}-----------------------------------------
-_Hola! Quiero finalizar mi compra en Telephone Shop y coordinar el pago/entrega._
+${clientNotes.trim() ? `• *Notas:* ${clientNotes.trim()}\n` : ''}-----------------------------------------
+_Hola! Acabo de registrar el pedido #${orderId} en la web de Telephone Shop y quiero coordinar el pago/entrega._
 `.trim();
 
-  const handleCheckoutClick = (e: React.MouseEvent) => {
-    if (cartItems.length === 0) {
-      alert('Tu carrito está vacío. Agrega productos antes de finalizar.');
-      e.preventDefault();
-      return;
-    }
-    if (!clientName || !clientPhone) {
-      alert('Por favor ingresa tu Nombre y Teléfono antes de finalizar por WhatsApp.');
-      e.preventDefault();
-      return;
-    }
-    if (deliveryType === 'envio' && !clientAddress) {
-      alert('Por favor ingresa tu dirección de entrega.');
-      e.preventDefault();
-      return;
+      const url = createWhatsAppUrl(whatsappMessage);
+      window.open(url, '_blank');
+    } catch (err) {
+      console.error('Error al registrar pedido:', err);
+      alert('Hubo un inconveniente al registrar el pedido, por favor intente nuevamente.');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -546,17 +588,34 @@ _Hola! Quiero finalizar mi compra en Telephone Shop y coordinar el pago/entrega.
                     </div>
                   </div>
 
-                  <a
-                    href={createWhatsAppUrl(whatsappMessage)}
-                    target="_blank"
-                    rel="noreferrer"
-                    onClick={handleCheckoutClick}
-                    className="w-full py-3.5 px-4 rounded-xl bg-[#E32636] hover:bg-[#d02030] text-white font-extrabold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all shadow-lg shadow-[#E32636]/20 active:scale-95"
+                  {confirmedOrderId && (
+                    <div className="p-3 rounded-xl bg-[#E32636]/10 border border-[#E32636]/30 text-left">
+                      <div className="flex items-center gap-2 text-[#E32636] font-bold text-xs uppercase mb-1">
+                        <Check className="w-4 h-4" />
+                        <span>¡Pedido #{confirmedOrderId} guardado!</span>
+                      </div>
+                      <p className="text-[10px] text-gray-300">
+                        Los datos se registraron en el sistema y se abrió WhatsApp para la coordinación del pago y entrega.
+                      </p>
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={handleCheckoutSubmit}
+                    disabled={isSubmitting}
+                    className="w-full py-3.5 px-4 rounded-xl bg-[#E32636] hover:bg-[#d02030] disabled:opacity-50 text-white font-extrabold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all shadow-lg shadow-[#E32636]/20 active:scale-95 cursor-pointer"
                   >
                     <Phone className="w-4 h-4 stroke-[2.2]" />
-                    <span>Finalizar Pedido por WhatsApp</span>
+                    <span>
+                      {isSubmitting
+                        ? 'Registrando pedido...'
+                        : confirmedOrderId
+                        ? 'Reabrir chat de WhatsApp'
+                        : 'Finalizar Pedido por WhatsApp'}
+                    </span>
                     <ArrowRight className="w-4 h-4" />
-                  </a>
+                  </button>
 
                   <p className="text-[10px] text-gray-500 text-center">
                     Se abrirá WhatsApp con el detalle completo de tus productos y datos para coordinar el pago.

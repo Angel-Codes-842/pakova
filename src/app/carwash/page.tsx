@@ -18,6 +18,7 @@ import {
 import { CARWASH_SERVICES, VEHICLE_TYPES } from '@/data/mockData';
 import { CarwashService, VehicleType } from '@/types';
 import { createWhatsAppUrl, formatPrice } from '@/utils/whatsapp';
+import { createCarwashAppointment } from '@/lib/supabase';
 
 export default function CarwashPage() {
   const [selectedVehicle, setSelectedVehicle] = useState<VehicleType>(VEHICLE_TYPES[0]);
@@ -46,34 +47,74 @@ export default function CarwashPage() {
 
   const times = ['08:30', '10:00', '11:30', '13:00', '14:30', '16:00', '17:30', '19:00'];
 
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [confirmedId, setConfirmedId] = useState<string | null>(null);
+
   const basePrice = Math.round(selectedService.basePrice * selectedVehicle.surchargeMultiplier);
   const enginePrice = includeEngine ? 9000 : 0;
   const scentPrice = includeScent ? 4500 : 0;
   const totalPrice = basePrice + enginePrice + scentPrice;
 
-  // Build formatted WhatsApp message
-  const whatsappMessage = `
+  const handleBookingSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!clientName.trim() || !clientPhone.trim()) {
+      alert('Por favor completa tu nombre y teléfono para confirmar la reserva.');
+      return;
+    }
+
+    setIsSubmitting(true);
+    const appointmentId = `PAK-CW-${Math.floor(1000 + Math.random() * 9000)}`;
+
+    // Convert date string to ISO date YYYY-MM-DD
+    const today = new Date();
+    const isoDate = today.toISOString().split('T')[0];
+
+    try {
+      await createCarwashAppointment({
+        id: appointmentId,
+        client_name: clientName.trim(),
+        client_phone: clientPhone.trim(),
+        vehicle_type_id: selectedVehicle.id,
+        vehicle_model: vehicleModel.trim() || selectedVehicle.name,
+        vehicle_plate: vehiclePlate ? vehiclePlate.trim().toUpperCase() : 'A CONFIRMAR',
+        service_id: selectedService.id,
+        include_engine: includeEngine,
+        include_scent: includeScent,
+        appointment_date: isoDate,
+        appointment_time: selectedTime,
+        total_price: totalPrice,
+        status: 'pendiente',
+        notes: `${selectedDate} | ${notes.trim() || 'Sin notas especiales'}`,
+      });
+
+      setConfirmedId(appointmentId);
+
+      // WhatsApp message with exact Booking ID
+      const whatsappMessage = `
 *NUEVA RESERVA — PAKOVA CAR WASH* 🚗✨
+• *ID Turno:* #${appointmentId}
 -----------------------------------------
-• *Cliente:* ${clientName || 'Sin especificar'}
-• *Teléfono:* ${clientPhone || 'Sin especificar'}
-• *Vehículo:* ${vehicleModel || 'No especificado'} (${selectedVehicle.name})
-• *Patente:* ${vehiclePlate ? vehiclePlate.toUpperCase() : 'A confirmar'}
+• *Cliente:* ${clientName.trim()}
+• *Teléfono:* ${clientPhone.trim()}
+• *Vehículo:* ${vehicleModel.trim() || selectedVehicle.name} (${selectedVehicle.name})
+• *Patente:* ${vehiclePlate ? vehiclePlate.trim().toUpperCase() : 'A confirmar'}
 
 • *Servicio:* ${selectedService.name}
 ${includeEngine ? '• *Extra:* Lavado de Motor a Vapor (+ $9.000)\n' : ''}${includeScent ? '• *Extra:* Aromatizante Luxury Black Ice (+ $4.500)\n' : ''}• *Fecha:* ${selectedDate}
 • *Horario:* ${selectedTime} hs
 
 • *TOTAL ESTIMADO:* ${formatPrice(totalPrice)}
-${notes ? `• *Notas:* ${notes}\n` : ''}-----------------------------------------
-_Hola! Quiero confirmar este turno para lavar mi vehículo en Pakova Car Wash._
+${notes.trim() ? `• *Notas:* ${notes.trim()}\n` : ''}-----------------------------------------
+_Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Car Wash y quiero confirmarlo._
 `.trim();
 
-  const handleWhatsAppClick = (e: React.MouseEvent) => {
-    if (!clientName || !clientPhone) {
-      alert('Por favor completa tu nombre y teléfono para confirmar la reserva por WhatsApp.');
-      e.preventDefault();
-      return;
+      const url = createWhatsAppUrl(whatsappMessage);
+      window.open(url, '_blank');
+    } catch (err) {
+      console.error('Error al registrar reserva:', err);
+      alert('Hubo un inconveniente al registrar el turno, por favor intente nuevamente.');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -489,18 +530,36 @@ _Hola! Quiero confirmar este turno para lavar mi vehículo en Pakova Car Wash._
                 </div>
               </div>
 
+              {/* CONFIRMED ALERT */}
+              {confirmedId && (
+                <div className="mb-4 p-4 rounded-xl bg-[#20BFFF]/10 border border-[#20BFFF]/30 text-left">
+                  <div className="flex items-center gap-2 text-[#20BFFF] font-bold text-xs uppercase mb-1">
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>¡Turno #{confirmedId} registrado!</span>
+                  </div>
+                  <p className="text-[11px] text-gray-300 leading-relaxed">
+                    Los datos se guardaron en la base de datos y se abrió WhatsApp para la confirmación directa.
+                  </p>
+                </div>
+              )}
+
               {/* WHATSAPP CTA BUTTON */}
-              <a
-                href={createWhatsAppUrl(whatsappMessage)}
-                target="_blank"
-                rel="noreferrer"
-                onClick={handleWhatsAppClick}
-                className="w-full py-4 px-6 rounded-xl bg-[#20BFFF] hover:bg-[#1bb0ec] text-[#08090B] font-extrabold text-xs uppercase tracking-wider flex items-center justify-center gap-2.5 transition-all shadow-xl active:scale-95"
+              <button
+                type="button"
+                onClick={handleBookingSubmit}
+                disabled={isSubmitting}
+                className="w-full py-4 px-6 rounded-xl bg-[#20BFFF] hover:bg-[#1bb0ec] disabled:opacity-50 text-[#08090B] font-extrabold text-xs uppercase tracking-wider flex items-center justify-center gap-2.5 transition-all shadow-xl active:scale-95 cursor-pointer"
               >
                 <Phone className="w-4 h-4 stroke-[2.2]" />
-                <span>Confirmar Reserva por WhatsApp</span>
+                <span>
+                  {isSubmitting
+                    ? 'Guardando reserva...'
+                    : confirmedId
+                    ? 'Reabrir chat de WhatsApp'
+                    : 'Confirmar Reserva por WhatsApp'}
+                </span>
                 <ArrowRight className="w-4 h-4" />
-              </a>
+              </button>
 
               <p className="text-[11px] text-gray-500 text-center mt-3 leading-relaxed">
                 Al hacer clic se abrirá un chat directo de WhatsApp con los datos cargados para coordinar la entrega.

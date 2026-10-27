@@ -1,4 +1,5 @@
-export const PAKOVA_WHATSAPP_NUMBER = '5491112345678';
+export const PAKOVA_WHATSAPP_NUMBER =
+  process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || '5491112345678';
 
 export function createWhatsAppUrl(message: string, phone: string = PAKOVA_WHATSAPP_NUMBER): string {
   const cleanPhone = phone.replace(/[^\d]/g, '');

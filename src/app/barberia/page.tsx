@@ -17,6 +17,7 @@ import {
 import { BARBER_SERVICES, BARBER_STAFF } from '@/data/mockData';
 import { BarberService, BarberStaff } from '@/types';
 import { createWhatsAppUrl, formatPrice } from '@/utils/whatsapp';
+import { createBarberAppointment } from '@/lib/supabase';
 
 export default function BarberiaPage() {
   const [selectedService, setSelectedService] = useState<BarberService>(BARBER_SERVICES[0]);
@@ -41,12 +42,42 @@ export default function BarberiaPage() {
 
   const times = ['10:00', '11:00', '12:00', '14:00', '15:00', '16:00', '17:15', '18:30', '19:45'];
 
-  // Formatted WhatsApp booking message
-  const whatsappMessage = `
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [confirmedId, setConfirmedId] = useState<string | null>(null);
+
+  const handleBookingSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!clientName.trim() || !clientPhone.trim()) {
+      alert('Por favor ingresa tu Nombre y Teléfono antes de confirmar por WhatsApp.');
+      return;
+    }
+
+    setIsSubmitting(true);
+    const appointmentId = `PAK-B-${Math.floor(1000 + Math.random() * 9000)}`;
+    const today = new Date().toISOString().split('T')[0];
+
+    try {
+      await createBarberAppointment({
+        id: appointmentId,
+        client_name: clientName.trim(),
+        client_phone: clientPhone.trim(),
+        service_id: selectedService.id,
+        staff_id: selectedStaff?.id || 'staff-1',
+        appointment_date: today,
+        appointment_time: selectedTime,
+        price: selectedService.price,
+        status: 'pendiente',
+        notes: `${selectedDate} | Barbero: ${selectedStaff?.name || 'Cualquiera'} | ${styleNotes.trim() || 'Sin notas'}`,
+      });
+
+      setConfirmedId(appointmentId);
+
+      const whatsappMessage = `
 *NUEVO TURNO — PAKOVA BARBER* 💈✂️
+• *ID Turno:* #${appointmentId}
 -----------------------------------------
-• *Cliente:* ${clientName || 'Sin especificar'}
-• *Teléfono:* ${clientPhone || 'Sin especificar'}
+• *Cliente:* ${clientName.trim()}
+• *Teléfono:* ${clientPhone.trim()}
 • *Servicio:* ${selectedService.name} (${selectedService.durationMinutes} min)
 • *Barbero:* ${selectedStaff ? selectedStaff.name : 'Primer barbero disponible'}
 
@@ -54,15 +85,17 @@ export default function BarberiaPage() {
 • *Horario:* ${selectedTime} hs
 
 • *PRECIO:* ${formatPrice(selectedService.price)}
-${styleNotes ? `• *Estilo / Notas:* ${styleNotes}\n` : ''}-----------------------------------------
-_Hola! Quiero agendar este turno en Pakova Barber y confirmar el sillón reservado._
+${styleNotes.trim() ? `• *Estilo / Notas:* ${styleNotes.trim()}\n` : ''}-----------------------------------------
+_Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Barber y quiero confirmar el sillón._
 `.trim();
 
-  const handleWhatsAppClick = (e: React.MouseEvent) => {
-    if (!clientName || !clientPhone) {
-      alert('Por favor ingresa tu Nombre y Teléfono antes de confirmar por WhatsApp.');
-      e.preventDefault();
-      return;
+      const url = createWhatsAppUrl(whatsappMessage);
+      window.open(url, '_blank');
+    } catch (err) {
+      console.error('Error al registrar turno de barbería:', err);
+      alert('Hubo un inconveniente al registrar el turno, por favor intente nuevamente.');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -388,18 +421,36 @@ _Hola! Quiero agendar este turno en Pakova Barber y confirmar el sillón reserva
                 </div>
               </div>
 
+              {/* CONFIRMED ALERT */}
+              {confirmedId && (
+                <div className="mb-4 p-4 rounded-xl bg-[#F5C542]/10 border border-[#F5C542]/30 text-left">
+                  <div className="flex items-center gap-2 text-[#F5C542] font-bold text-xs uppercase mb-1">
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>¡Turno #{confirmedId} registrado!</span>
+                  </div>
+                  <p className="text-[11px] text-gray-300 leading-relaxed">
+                    Guardado en base de datos. Se abrió WhatsApp para que el barbero te confirme el sillón.
+                  </p>
+                </div>
+              )}
+
               {/* WHATSAPP CTA BUTTON */}
-              <a
-                href={createWhatsAppUrl(whatsappMessage)}
-                target="_blank"
-                rel="noreferrer"
-                onClick={handleWhatsAppClick}
-                className="w-full py-4 px-6 rounded-xl bg-[#F5C542] hover:bg-[#e0b236] text-[#08090B] font-extrabold text-xs uppercase tracking-wider flex items-center justify-center gap-2.5 transition-all shadow-xl active:scale-95"
+              <button
+                type="button"
+                onClick={handleBookingSubmit}
+                disabled={isSubmitting}
+                className="w-full py-4 px-6 rounded-xl bg-[#F5C542] hover:bg-[#e0b236] disabled:opacity-50 text-[#08090B] font-extrabold text-xs uppercase tracking-wider flex items-center justify-center gap-2.5 transition-all shadow-xl active:scale-95 cursor-pointer"
               >
                 <Phone className="w-4 h-4 stroke-[2.2]" />
-                <span>Confirmar Turno por WhatsApp</span>
+                <span>
+                  {isSubmitting
+                    ? 'Guardando turno...'
+                    : confirmedId
+                    ? 'Reabrir chat de WhatsApp'
+                    : 'Confirmar Turno por WhatsApp'}
+                </span>
                 <ArrowRight className="w-4 h-4" />
-              </a>
+              </button>
 
               <p className="text-[11px] text-gray-500 text-center mt-3 leading-relaxed">
                 Se abrirá un chat directo de WhatsApp con los datos del turno para que el barbero te confirme el sillón.
