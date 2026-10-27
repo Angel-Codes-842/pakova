@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
+import { SecretAdminTrigger } from '@/components/SecretAdminTrigger';
 
 export const metadata: Metadata = {
   title: 'Pakova | Car Wash, Tienda & Barbería',
@@ -40,6 +41,7 @@ export default function RootLayout({
         <link rel="apple-touch-icon" href="/icons/icon-512.svg" />
       </head>
       <body className="min-h-screen bg-[#08090B] text-[#F5F5F5] antialiased selection:bg-[#20BFFF] selection:text-black">
+        <SecretAdminTrigger />
         {children}
         <script
           dangerouslySetInnerHTML={{

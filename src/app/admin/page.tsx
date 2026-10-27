@@ -1058,12 +1058,17 @@ export default function AdminDashboardPage() {
                             alt={prod.name}
                             className="w-full h-full object-cover"
                           />
-                          <div className="absolute top-2 left-2 flex flex-col gap-1">
+                          <div className="absolute top-2 left-2 flex flex-col gap-1 items-start">
                             <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-black/80 text-white backdrop-blur-sm border border-white/10">
-                              {prod.category}
+                              {prod.category === 'decants' ? 'Decant' : prod.category}
                             </span>
+                            {prod.volumeMl && (
+                              <span className="px-2 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider bg-[#20BFFF] text-black font-mono">
+                                {prod.volumeMl}
+                              </span>
+                            )}
                             {prod.featured && (
-                              <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-[#E32636] text-white">
+                              <span className="px-2 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider bg-[#E32636] text-white">
                                 Destacado
                               </span>
                             )}
@@ -1619,6 +1624,7 @@ export default function AdminDashboardPage() {
                   name: (form.elements.namedItem('name') as HTMLInputElement).value,
                   brand: (form.elements.namedItem('brand') as HTMLInputElement).value,
                   category: (form.elements.namedItem('category') as HTMLSelectElement).value as any,
+                  volumeMl: (form.elements.namedItem('volumeMl') as HTMLInputElement).value || undefined,
                   price: Number((form.elements.namedItem('price') as HTMLInputElement).value),
                   image: (form.elements.namedItem('image') as HTMLInputElement).value,
                   description: (form.elements.namedItem('description') as HTMLTextAreaElement).value,
@@ -1655,10 +1661,11 @@ export default function AdminDashboardPage() {
                   <label className="text-gray-400 uppercase font-semibold block mb-1">Categoría</label>
                   <select
                     name="category"
-                    defaultValue={editingProduct?.category || 'perfumes'}
+                    defaultValue={editingProduct?.category || 'decants'}
                     className="w-full px-3 py-2 rounded-xl bg-black border border-white/10 text-white focus:outline-none"
                   >
-                    <option value="perfumes">Perfumes</option>
+                    <option value="decants">Decants (Muestras / Fraccionado)</option>
+                    <option value="perfumes">Perfumes Sellados (Frasco completo)</option>
                     <option value="ropa">Ropa / Streetwear</option>
                     <option value="accesorios">Accesorios & Billeteras</option>
                     <option value="cuidado">Grooming & Auto Care</option>
@@ -1666,15 +1673,26 @@ export default function AdminDashboardPage() {
                 </div>
               </div>
 
-              <div>
-                <label className="text-gray-400 uppercase font-semibold block mb-1">Precio ($)</label>
-                <input
-                  name="price"
-                  type="number"
-                  required
-                  defaultValue={editingProduct?.price || 25000}
-                  className="w-full px-3 py-2 rounded-xl bg-black border border-white/10 text-white font-mono focus:outline-none focus:border-[#E32636]"
-                />
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-gray-400 uppercase font-semibold block mb-1">Volumen / Medida (opcional)</label>
+                  <input
+                    name="volumeMl"
+                    placeholder="Ej: 5ml, 10ml, 100ml"
+                    defaultValue={editingProduct?.volumeMl || ''}
+                    className="w-full px-3 py-2 rounded-xl bg-black border border-white/10 text-white focus:outline-none focus:border-[#E32636]"
+                  />
+                </div>
+                <div>
+                  <label className="text-gray-400 uppercase font-semibold block mb-1">Precio (Gs.)</label>
+                  <input
+                    name="price"
+                    type="number"
+                    required
+                    defaultValue={editingProduct?.price || 95000}
+                    className="w-full px-3 py-2 rounded-xl bg-black border border-white/10 text-white font-mono focus:outline-none focus:border-[#E32636]"
+                  />
+                </div>
               </div>
 
               <div>

@@ -106,7 +106,8 @@ CREATE TABLE IF NOT EXISTS public.barber_appointments (
 CREATE TABLE IF NOT EXISTS public.shop_products (
   id TEXT PRIMARY KEY DEFAULT ('prod-' || substr(uuid_generate_v4()::text, 1, 8)),
   name TEXT NOT NULL,
-  category TEXT NOT NULL CHECK (category IN ('perfumes', 'ropa', 'accesorios', 'cuidado')),
+  category TEXT NOT NULL CHECK (category IN ('perfumes', 'decants', 'ropa', 'accesorios', 'cuidado')),
+  volume_ml TEXT,
   brand TEXT NOT NULL,
   price NUMERIC(10, 2) NOT NULL,
   description TEXT NOT NULL,

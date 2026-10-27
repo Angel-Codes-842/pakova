@@ -1,5 +1,5 @@
 export const PAKOVA_WHATSAPP_NUMBER =
-  process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || '5491112345678';
+  process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || '595983000000';
 
 export function createWhatsAppUrl(message: string, phone: string = PAKOVA_WHATSAPP_NUMBER): string {
   const cleanPhone = phone.replace(/[^\d]/g, '');
@@ -8,5 +8,5 @@ export function createWhatsAppUrl(message: string, phone: string = PAKOVA_WHATSA
 }
 
 export function formatPrice(price: number): string {
-  return `$${price.toLocaleString('es-AR')}`;
+  return `Gs. ${Math.round(price).toLocaleString('es-PY')}`;
 }

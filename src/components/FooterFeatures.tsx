@@ -42,18 +42,25 @@ export const FooterFeatures: React.FC = () => {
             </div>
           </div>
 
-          {/* Pillar 3 */}
+          {/* Pillar 3: Location */}
           <div className="flex items-center gap-3.5 md:border-l md:border-white/[0.08] md:pl-8">
             <div className="w-8 h-8 rounded-lg bg-[#111318] border border-white/10 flex items-center justify-center text-[#F5F5F5] shrink-0">
-              <MapPin className="w-4 h-4 stroke-[1.5]" />
+              <MapPin className="w-4 h-4 stroke-[1.5] text-[#20BFFF]" />
             </div>
             <div>
               <h4 className="text-xs font-semibold text-[#F5F5F5] tracking-wide">
-                Todo en un solo lugar
+                Pilar, Ñeembucú · Paraguay
               </h4>
-              <p className="text-[11px] text-[#A6A8AD] mt-0.5">
-                Barbería, tienda y carwash.
-              </p>
+              <a
+                href="https://maps.google.com/?q=Conce+Coiffure+Pilar+Paraguay"
+                target="_blank"
+                rel="noreferrer"
+                className="text-[11px] text-gray-400 hover:text-[#20BFFF] transition-colors mt-0.5 inline-flex items-center gap-1 group"
+                title="Abrir ubicación de Conce Coiffure en Google Maps"
+              >
+                <span>Conce Coiffure</span>
+                <span className="text-[10px] opacity-70 group-hover:translate-x-0.5 transition-transform">↗</span>
+              </a>
             </div>
           </div>
 
@@ -61,7 +68,11 @@ export const FooterFeatures: React.FC = () => {
 
         {/* Right side: Official Social Media Links specifically mapped to each business */}
         <div className="flex items-center gap-6 text-xs text-[#A6A8AD] shrink-0 pt-4 lg:pt-0 border-t lg:border-t-0 border-white/[0.06] w-full lg:w-auto justify-between lg:justify-end">
-          <span className="text-gray-500 text-[11px] uppercase tracking-wider hidden sm:inline">
+          <span
+            onClick={() => window.dispatchEvent(new Event('pakova_secret_admin_trigger'))}
+            className="text-gray-500 text-[11px] uppercase tracking-wider hidden sm:inline cursor-default select-none"
+            title="Redes Oficiales"
+          >
             Redes Oficiales:
           </span>
 
@@ -102,14 +113,14 @@ export const FooterFeatures: React.FC = () => {
               <span className="text-[11px]">Barber</span>
             </a>
 
-            {/* Admin Back-Office Link */}
-            <Link
-              href="/admin"
-              className="text-[11px] text-gray-500 hover:text-white transition-colors ml-2 pl-2 border-l border-white/10"
-              title="Panel de Administración y Base de Datos"
-            >
-              Gestión ↗
-            </Link>
+            {/* Secret Stealth Dot (Invisible to users, clicking opens admin trigger) */}
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new Event('pakova_secret_admin_trigger'))}
+              className="w-2 h-2 rounded-full bg-white/[0.02] hover:bg-white/20 transition-all cursor-default"
+              aria-label="Acceso administrativo"
+              tabIndex={-1}
+            />
           </div>
         </div>
 

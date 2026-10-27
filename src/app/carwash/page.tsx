@@ -60,8 +60,8 @@ export default function CarwashPage() {
   const [confirmedId, setConfirmedId] = useState<string | null>(null);
 
   const basePrice = Math.round(selectedService.basePrice * selectedVehicle.surchargeMultiplier);
-  const enginePrice = includeEngine ? 9000 : 0;
-  const scentPrice = includeScent ? 4500 : 0;
+  const enginePrice = includeEngine ? 35000 : 0;
+  const scentPrice = includeScent ? 15000 : 0;
   const totalPrice = basePrice + enginePrice + scentPrice;
 
   const handleBookingSubmit = async (e: React.FormEvent) => {
@@ -110,7 +110,7 @@ export default function CarwashPage() {
 • *Patente:* ${vehiclePlate ? vehiclePlate.trim().toUpperCase() : 'A confirmar'}
 
 • *Servicio:* ${selectedService.name}
-${includeEngine ? '• *Extra:* Lavado de Motor a Vapor (+ $9.000)\n' : ''}${includeScent ? '• *Extra:* Aromatizante Luxury Black Ice (+ $4.500)\n' : ''}• *Fecha:* ${selectedDate}
+${includeEngine ? '• *Extra:* Lavado de Motor a Vapor (+ Gs. 35.000)\n' : ''}${includeScent ? '• *Extra:* Aromatizante Luxury Black Ice (+ Gs. 15.000)\n' : ''}• *Fecha:* ${selectedDate}
 • *Horario:* ${selectedTime} hs
 
 • *TOTAL ESTIMADO:* ${formatPrice(totalPrice)}
@@ -521,14 +521,14 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Car Was
                 {includeEngine && (
                   <div className="flex justify-between py-1 border-b border-white/[0.05]">
                     <span className="text-gray-400">+ Motor a Vapor:</span>
-                    <span className="font-semibold text-white">$9.000</span>
+                    <span className="font-semibold text-white">Gs. 35.000</span>
                   </div>
                 )}
 
                 {includeScent && (
                   <div className="flex justify-between py-1 border-b border-white/[0.05]">
                     <span className="text-gray-400">+ Aromatizante Luxury:</span>
-                    <span className="font-semibold text-white">$4.500</span>
+                    <span className="font-semibold text-white">Gs. 15.000</span>
                   </div>
                 )}
 

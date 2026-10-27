@@ -21,6 +21,26 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenProfile,
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [clickCount, setClickCount] = useState(0);
+  const clickTimerRef = React.useRef<NodeJS.Timeout | null>(null);
+
+  const handleBrandClick = () => {
+    setClickCount((prev) => {
+      const next = prev + 1;
+      if (next >= 3) {
+        window.dispatchEvent(new Event('pakova_secret_admin_trigger'));
+        return 0;
+      }
+      return next;
+    });
+
+    if (clickTimerRef.current) clearTimeout(clickTimerRef.current);
+    clickTimerRef.current = setTimeout(() => {
+      setClickCount(0);
+    }, 1200);
+
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   return (
     <header className="sticky top-0 z-50 w-full bg-[#08090B] border-b border-white/[0.07] px-6 lg:px-12 py-3.5 transition-colors">
@@ -29,8 +49,9 @@ export const Navbar: React.FC<NavbarProps> = ({
         {/* Left: Solely the text 'Pakova' (Clean, modern white typography, NO emblems, NO icons) */}
         <div className="flex items-center">
           <button
-            onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-            className="text-left focus:outline-none group"
+            onClick={handleBrandClick}
+            className="text-left focus:outline-none group select-none"
+            title="Pakova"
           >
             <span className="text-2xl sm:text-[26px] font-black tracking-tight text-[#F5F5F5] group-hover:text-white transition-colors">
               Pakova

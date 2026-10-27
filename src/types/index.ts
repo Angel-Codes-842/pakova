@@ -36,13 +36,14 @@ export interface CarwashService {
 export interface Product {
   id: string;
   name: string;
-  category: 'perfumes' | 'ropa' | 'accesorios' | 'cuidado';
+  category: 'perfumes' | 'decants' | 'ropa' | 'accesorios' | 'cuidado';
   price: number;
   description: string;
   brand: string;
   image: string;
   inStock: boolean;
   featured?: boolean;
+  volumeMl?: string; // Ej: '5ml', '10ml', '100ml'
 }
 
 export interface CartItem {

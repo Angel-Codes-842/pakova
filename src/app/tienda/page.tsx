@@ -89,7 +89,8 @@ export default function TiendaPage() {
 
   const categories = [
     { id: 'todos', label: 'Todos los Productos' },
-    { id: 'perfumes', label: 'Perfumes Originales' },
+    { id: 'decants', label: 'Decants (5ml / 10ml)' },
+    { id: 'perfumes', label: 'Perfumes Sellados' },
     { id: 'ropa', label: 'Ropa & Streetwear' },
     { id: 'accesorios', label: 'Accesorios & Billeteras' },
     { id: 'cuidado', label: 'Grooming & Auto Care' },
@@ -107,7 +108,7 @@ export default function TiendaPage() {
 
   const cartCount = cartItems.reduce((acc, i) => acc + i.quantity, 0);
   const subtotal = cartItems.reduce((acc, i) => acc + i.product.price * i.quantity, 0);
-  const deliveryCost = deliveryType === 'envio' ? 3500 : 0;
+  const deliveryCost = deliveryType === 'envio' ? 15000 : 0;
   const total = subtotal + deliveryCost;
 
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -173,14 +174,14 @@ export default function TiendaPage() {
 -----------------------------------------
 • *Cliente:* ${clientName.trim()}
 • *Teléfono:* ${clientPhone.trim()}
-• *Modalidad:* ${deliveryType === 'local' ? 'Retiro en el local (Pakova)' : 'Envío a domicilio (+ $3.500)'}
+• *Modalidad:* ${deliveryType === 'local' ? 'Retiro en el local (Pakova - Conce Coiffure, Pilar)' : 'Envío a domicilio (+ Gs. 15.000)'}
 ${deliveryType === 'envio' && clientAddress.trim() ? `• *Dirección de Entrega:* ${clientAddress.trim()}\n` : ''}
 *PRODUCTOS SELECCIONADOS:*
 ${itemsSummary}
 
 -----------------------------------------
 • *Subtotal:* ${formatPrice(subtotal)}
-${deliveryType === 'envio' ? `• *Envío:* $3.500\n` : ''}• *TOTAL FINAL:* ${formatPrice(total)}
+${deliveryType === 'envio' ? `• *Envío:* Gs. 15.000\n` : ''}• *TOTAL FINAL:* ${formatPrice(total)}
 ${clientNotes.trim() ? `• *Notas:* ${clientNotes.trim()}\n` : ''}-----------------------------------------
 _Hola! Acabo de registrar el pedido #${orderId} en la web de Telephone Shop y quiero coordinar el pago/entrega._
 `.trim();
@@ -323,10 +324,15 @@ _Hola! Acabo de registrar el pedido #${orderId} en la web de Telephone Shop y qu
                       alt={prod.name}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                     />
-                    <div className="absolute top-2.5 left-2.5 flex flex-col gap-1">
+                    <div className="absolute top-2.5 left-2.5 flex flex-col gap-1 items-start">
                       <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-[#08090B]/85 text-gray-200 border border-white/10">
                         {prod.brand}
                       </span>
+                      {prod.category === 'decants' && (
+                        <span className="text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-[#20BFFF] text-[#08090B] font-mono">
+                          Decant {prod.volumeMl || '10ml'}
+                        </span>
+                      )}
                       {prod.featured && (
                         <span className="text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-[#E32636] text-white flex items-center gap-1 shadow-sm">
                           <Star className="w-2.5 h-2.5 fill-current" /> Destacado
@@ -586,8 +592,8 @@ _Hola! Acabo de registrar el pedido #${orderId} en la web de Telephone Shop y qu
                     </div>
                     {deliveryType === 'envio' && (
                       <div className="flex justify-between text-gray-400">
-                        <span>Envío</span>
-                        <span>$3.500</span>
+                        <span>Envío (Pilar)</span>
+                        <span>{formatPrice(deliveryCost)}</span>
                       </div>
                     )}
                     <div className="flex justify-between text-base font-extrabold text-white pt-2 border-t border-white/[0.06]">
