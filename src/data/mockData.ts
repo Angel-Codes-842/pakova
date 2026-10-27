@@ -210,7 +210,7 @@ export const STORE_PRODUCTS: Product[] = [
     brand: 'Pakova Grooming',
     price: 9500,
     description: 'Mezcla de aceite de argán, jojoba y cedro. Hidrata la piel debajo de la barba y suaviza el vello sin dejar residuos grasos.',
-    image: 'https://images.unsplash.com/photo-1608248597359-007f300c00ff?auto=format&fit=crop&q=80&w=700',
+    image: 'https://images.unsplash.com/photo-1608248543803-ba4f8c70ae0b?auto=format&fit=crop&q=80&w=700',
     inStock: true,
   },
   {
