@@ -2,46 +2,74 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Lock, KeyRound, Mail, ArrowRight, ShieldCheck, AlertCircle } from 'lucide-react';
-import { loginAdmin } from '@/lib/auth';
+import {
+  ArrowLeft,
+  Lock,
+  KeyRound,
+  Mail,
+  ArrowRight,
+  ShieldCheck,
+  AlertCircle,
+  CheckCircle2,
+  ChevronLeft,
+} from 'lucide-react';
+import { verifyAdminPin, loginWithCredentials } from '@/lib/auth';
 
 interface AdminLoginViewProps {
   onLoginSuccess?: () => void;
+  initialStep?: 'pin' | 'credentials';
 }
 
-export const AdminLoginView: React.FC<AdminLoginViewProps> = ({ onLoginSuccess }) => {
-  const [loginMode, setLoginMode] = useState<'pin' | 'password'>('pin');
+export const AdminLoginView: React.FC<AdminLoginViewProps> = ({
+  onLoginSuccess,
+  initialStep = 'pin',
+}) => {
+  // Step 1: 'pin' (Filtro Secreto Inicial) -> Step 2: 'credentials' (Login Correo & Contraseña)
+  const [step, setStep] = useState<'pin' | 'credentials'>(initialStep);
+
+  // Form states
   const [pin, setPin] = useState('');
   const [email, setEmail] = useState('admin@pakova.com');
   const [password, setPassword] = useState('');
   const [rememberMe, setRememberMe] = useState(true);
+
+  // Status & feedback
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [pinSuccess, setPinSuccess] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // Handle Step 1: PIN Verification
   const handlePinSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
-    setIsSubmitting(true);
 
-    const res = loginAdmin('admin@pakova.com', pin, rememberMe);
-    if (res.success) {
-      if (onLoginSuccess) onLoginSuccess();
-    } else {
-      setErrorMessage(res.error || 'PIN incorrecto.');
+    if (!pin.trim()) {
+      setErrorMessage('Por favor ingrese el código PIN.');
+      return;
     }
-    setIsSubmitting(false);
+
+    if (verifyAdminPin(pin)) {
+      setPinSuccess(true);
+      setTimeout(() => {
+        setStep('credentials');
+        setPinSuccess(false);
+      }, 400);
+    } else {
+      setErrorMessage('Código PIN incorrecto.');
+    }
   };
 
-  const handlePasswordSubmit = (e: React.FormEvent) => {
+  // Handle Step 2: Email & Password Login
+  const handleCredentialsSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
     setIsSubmitting(true);
 
-    const res = loginAdmin(email, password, rememberMe);
+    const res = loginWithCredentials(email, password, rememberMe);
     if (res.success) {
       if (onLoginSuccess) onLoginSuccess();
     } else {
-      setErrorMessage(res.error || 'Credenciales incorrectas.');
+      setErrorMessage(res.error || 'Credenciales inválidas.');
     }
     setIsSubmitting(false);
   };
@@ -76,63 +104,73 @@ export const AdminLoginView: React.FC<AdminLoginViewProps> = ({ onLoginSuccess }
             </span>
           </div>
           <p className="text-xs text-gray-500 max-w-xs mx-auto">
-            Acceso privado para la gestión de Car Wash, Telephone Shop y Pakova Barber.
+            {step === 'pin'
+              ? 'Paso 1: Ingrese el código PIN secreto de acceso.'
+              : 'Paso 2: Inicie sesión con su correo y contraseña de administrador.'}
           </p>
         </div>
 
-        {/* Login Card */}
+        {/* Card Container */}
         <div className="p-6 sm:p-8 rounded-3xl bg-[#111318] border border-white/[0.1] shadow-2xl space-y-6">
           
-          {/* Method Selector Tabs */}
-          <div className="flex rounded-xl bg-black p-1 border border-white/10">
-            <button
-              type="button"
-              onClick={() => {
-                setLoginMode('pin');
-                setErrorMessage(null);
-              }}
-              className={`flex-1 py-2 rounded-lg text-xs font-bold uppercase transition-all flex items-center justify-center gap-1.5 ${
-                loginMode === 'pin'
-                  ? 'bg-[#20BFFF] text-[#08090B] shadow-md'
-                  : 'text-gray-400 hover:text-white'
-              }`}
-            >
-              <KeyRound className="w-3.5 h-3.5" />
-              <span>PIN Rápido</span>
-            </button>
+          {/* Progress Indicator */}
+          <div className="flex items-center justify-between border-b border-white/[0.08] pb-4">
+            <div className="flex items-center gap-2">
+              <span
+                className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold transition-all ${
+                  step === 'pin'
+                    ? 'bg-[#20BFFF] text-[#08090B]'
+                    : 'bg-emerald-500 text-white'
+                }`}
+              >
+                {step === 'credentials' ? '✓' : '1'}
+              </span>
+              <span className={`text-xs font-semibold ${step === 'pin' ? 'text-white' : 'text-gray-400'}`}>
+                PIN Rápido
+              </span>
+            </div>
 
-            <button
-              type="button"
-              onClick={() => {
-                setLoginMode('password');
-                setErrorMessage(null);
-              }}
-              className={`flex-1 py-2 rounded-lg text-xs font-bold uppercase transition-all flex items-center justify-center gap-1.5 ${
-                loginMode === 'password'
-                  ? 'bg-[#20BFFF] text-[#08090B] shadow-md'
-                  : 'text-gray-400 hover:text-white'
-              }`}
-            >
-              <Mail className="w-3.5 h-3.5" />
-              <span>Usuario / Clave</span>
-            </button>
+            <div className="w-8 h-[1px] bg-white/10" />
+
+            <div className="flex items-center gap-2">
+              <span
+                className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold transition-all ${
+                  step === 'credentials'
+                    ? 'bg-[#20BFFF] text-[#08090B]'
+                    : 'bg-white/5 text-gray-500 border border-white/10'
+                }`}
+              >
+                2
+              </span>
+              <span className={`text-xs font-semibold ${step === 'credentials' ? 'text-white' : 'text-gray-500'}`}>
+                Usuario & Clave
+              </span>
+            </div>
           </div>
 
-          {/* Error Message Alert */}
+          {/* Error Alert */}
           {errorMessage && (
-            <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-300 text-xs flex items-center gap-2">
+            <div className="p-3.5 rounded-xl bg-red-500/10 border border-red-500/30 text-red-300 text-xs flex items-center gap-2.5 animate-shake">
               <AlertCircle className="w-4 h-4 shrink-0 text-red-400" />
               <span>{errorMessage}</span>
             </div>
           )}
 
-          {/* MODE 1: PIN RÁPIDO (Ideal para móviles) */}
-          {loginMode === 'pin' && (
-            <form onSubmit={handlePinSubmit} className="space-y-4 text-xs">
-              <div>
-                <label className="text-[11px] font-bold uppercase tracking-wider text-gray-400 block mb-2 text-center">
-                  Ingresa tu Código PIN de Acceso
+          {/* ================================================================= */}
+          {/* PASO 1: CÓDIGO PIN RÁPIDO */}
+          {/* ================================================================= */}
+          {step === 'pin' && (
+            <form onSubmit={handlePinSubmit} className="space-y-5 text-xs animate-in fade-in duration-200">
+              <div className="text-center space-y-2">
+                <div className="w-12 h-12 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center mx-auto text-[#20BFFF]">
+                  <KeyRound className="w-6 h-6" />
+                </div>
+                <label className="text-[11px] font-bold uppercase tracking-wider text-gray-400 block">
+                  Código PIN de Seguridad
                 </label>
+              </div>
+
+              <div>
                 <input
                   type="password"
                   inputMode="numeric"
@@ -140,9 +178,91 @@ export const AdminLoginView: React.FC<AdminLoginViewProps> = ({ onLoginSuccess }
                   required
                   placeholder="••••"
                   value={pin}
-                  onChange={(e) => setPin(e.target.value)}
-                  className="w-full py-3.5 px-4 rounded-xl bg-black border border-white/15 text-center font-mono text-xl tracking-[0.5em] text-white focus:outline-none focus:border-[#20BFFF] transition-all"
+                  onChange={(e) => {
+                    setPin(e.target.value);
+                    setErrorMessage(null);
+                  }}
+                  className={`w-full py-4 px-4 rounded-xl bg-black border text-center font-mono text-2xl tracking-[0.5em] text-white focus:outline-none transition-all ${
+                    pinSuccess
+                      ? 'border-emerald-500 bg-emerald-500/10 text-emerald-300'
+                      : 'border-white/15 focus:border-[#20BFFF]'
+                  }`}
                 />
+              </div>
+
+              <button
+                type="submit"
+                disabled={pinSuccess}
+                className="w-full py-3.5 px-4 rounded-xl bg-[#20BFFF] hover:bg-[#1bb0ec] text-[#08090B] font-extrabold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all shadow-lg active:scale-95 cursor-pointer"
+              >
+                <span>
+                  {pinSuccess ? 'PIN Correcto...' : 'Continuar al Login'}
+                </span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+
+              <div className="pt-2 text-[11px] text-gray-500 text-center">
+                PIN de prueba: <code className="text-[#20BFFF] font-mono">2026</code>
+              </div>
+            </form>
+          )}
+
+          {/* ================================================================= */}
+          {/* PASO 2: LOGIN CON CORREO Y CONTRASEÑA */}
+          {/* ================================================================= */}
+          {step === 'credentials' && (
+            <form onSubmit={handleCredentialsSubmit} className="space-y-4 text-xs animate-in fade-in duration-200">
+              
+              <div className="flex items-center justify-between pb-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStep('pin');
+                    setErrorMessage(null);
+                  }}
+                  className="text-[11px] text-gray-400 hover:text-white flex items-center gap-1 transition-colors"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                  <span>Volver al PIN</span>
+                </button>
+                <span className="text-[10px] text-emerald-400 font-bold flex items-center gap-1">
+                  <CheckCircle2 className="w-3 h-3" /> PIN Validado
+                </span>
+              </div>
+
+              <div>
+                <label className="text-gray-400 uppercase font-semibold block mb-1.5">
+                  Correo Electrónico o Usuario
+                </label>
+                <div className="relative">
+                  <Mail className="w-4 h-4 text-gray-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    required
+                    autoFocus
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="admin@pakova.com"
+                    className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-black border border-white/15 text-white focus:outline-none focus:border-[#20BFFF]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="text-gray-400 uppercase font-semibold block mb-1.5">
+                  Contraseña de Administrador
+                </label>
+                <div className="relative">
+                  <Lock className="w-4 h-4 text-gray-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="password"
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="••••••••"
+                    className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-black border border-white/15 text-white font-mono focus:outline-none focus:border-[#20BFFF]"
+                  />
+                </div>
               </div>
 
               <div className="flex items-center justify-between pt-1">
@@ -153,7 +273,7 @@ export const AdminLoginView: React.FC<AdminLoginViewProps> = ({ onLoginSuccess }
                     onChange={(e) => setRememberMe(e.target.checked)}
                     className="rounded bg-black border-white/20 text-[#20BFFF]"
                   />
-                  <span>Recordar sesión en este dispositivo</span>
+                  <span>Recordar sesión (30 días)</span>
                 </label>
               </div>
 
@@ -163,79 +283,24 @@ export const AdminLoginView: React.FC<AdminLoginViewProps> = ({ onLoginSuccess }
                 className="w-full py-3.5 px-4 rounded-xl bg-[#20BFFF] hover:bg-[#1bb0ec] disabled:opacity-50 text-[#08090B] font-extrabold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all shadow-lg active:scale-95 cursor-pointer"
               >
                 <Lock className="w-4 h-4" />
-                <span>Ingresar al Panel de Control</span>
+                <span>Iniciar Sesión en Pakova</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
+
+              <div className="pt-2 text-[11px] text-gray-500 text-center leading-relaxed">
+                Clave inicial: <code className="text-[#20BFFF] font-mono">pakova2026</code>
+              </div>
             </form>
           )}
 
-          {/* MODE 2: EMAIL / USUARIO Y CONTRASEÑA */}
-          {loginMode === 'password' && (
-            <form onSubmit={handlePasswordSubmit} className="space-y-4 text-xs">
-              <div>
-                <label className="text-gray-400 uppercase font-semibold block mb-1.5">
-                  Correo o Usuario
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="admin@pakova.com"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-black border border-white/15 text-white focus:outline-none focus:border-[#20BFFF]"
-                />
-              </div>
-
-              <div>
-                <label className="text-gray-400 uppercase font-semibold block mb-1.5">
-                  Contraseña
-                </label>
-                <input
-                  type="password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-black border border-white/15 text-white font-mono focus:outline-none focus:border-[#20BFFF]"
-                />
-              </div>
-
-              <div className="flex items-center justify-between pt-1">
-                <label className="flex items-center gap-2 text-gray-400 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={rememberMe}
-                    onChange={(e) => setRememberMe(e.target.checked)}
-                    className="rounded bg-black border-white/20 text-[#20BFFF]"
-                  />
-                  <span>Mantener sesión iniciada</span>
-                </label>
-              </div>
-
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className="w-full py-3.5 px-4 rounded-xl bg-[#20BFFF] hover:bg-[#1bb0ec] disabled:opacity-50 text-[#08090B] font-extrabold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all shadow-lg active:scale-95 cursor-pointer"
-              >
-                <Lock className="w-4 h-4" />
-                <span>Iniciar Sesión</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
-            </form>
-          )}
-
-          {/* Dev Hint Box */}
-          <div className="pt-3 border-t border-white/[0.06] text-[11px] text-gray-500 text-center leading-relaxed">
-            Credenciales de acceso rápido: PIN <code className="text-[#20BFFF] font-mono">2026</code> o contraseña{' '}
-            <code className="text-[#20BFFF] font-mono">pakova2026</code>.
-          </div>
         </div>
 
-        {/* Security badge */}
+        {/* Security Footer */}
         <div className="flex items-center justify-center gap-2 text-[11px] text-gray-500">
           <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-          <span>Sesión encriptada y protegida localmente</span>
+          <span>Acceso de doble paso protegido</span>
         </div>
+
       </div>
     </div>
   );

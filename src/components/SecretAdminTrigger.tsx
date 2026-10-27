@@ -2,8 +2,8 @@
 
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { Lock, ArrowRight, X, ShieldAlert, Sparkles } from 'lucide-react';
-import { getAdminSession, loginAdmin } from '@/lib/auth';
+import { Lock, ArrowRight, X, ShieldAlert, Sparkles, KeyRound } from 'lucide-react';
+import { getAdminSession, verifyAdminPin } from '@/lib/auth';
 
 export const SecretAdminTrigger: React.FC = () => {
   const router = useRouter();
@@ -46,11 +46,10 @@ export const SecretAdminTrigger: React.FC = () => {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const res = loginAdmin('admin@pakova.com', pin || '2026', true);
-    if (res.success) {
+    if (verifyAdminPin(pin || '2026')) {
       setIsOpen(false);
       setPin('');
-      router.push('/admin');
+      router.push('/admin?pin=ok');
     } else {
       setError(true);
       setTimeout(() => setError(false), 2000);

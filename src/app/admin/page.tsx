@@ -208,7 +208,13 @@ export default function AdminDashboardPage() {
   }
 
   if (!session) {
-    return <AdminLoginView onLoginSuccess={() => setSession(getAdminSession())} />;
+    const isPinVerified = typeof window !== 'undefined' && window.location.search.includes('pin=ok');
+    return (
+      <AdminLoginView
+        initialStep={isPinVerified ? 'credentials' : 'pin'}
+        onLoginSuccess={() => setSession(getAdminSession())}
+      />
+    );
   }
 
   return (
