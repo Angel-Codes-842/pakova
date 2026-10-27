@@ -1,0 +1,532 @@
+'use client';
+
+import React, { useState } from 'react';
+import Link from 'next/link';
+import {
+  ArrowLeft,
+  Calendar,
+  Clock,
+  Car,
+  ShieldCheck,
+  Droplets,
+  Sparkles,
+  Phone,
+  CheckCircle2,
+  ChevronRight,
+  ArrowRight,
+} from 'lucide-react';
+import { CARWASH_SERVICES, VEHICLE_TYPES } from '@/data/mockData';
+import { CarwashService, VehicleType } from '@/types';
+import { createWhatsAppUrl, formatPrice } from '@/utils/whatsapp';
+
+export default function CarwashPage() {
+  const [selectedVehicle, setSelectedVehicle] = useState<VehicleType>(VEHICLE_TYPES[0]);
+  const [selectedService, setSelectedService] = useState<CarwashService>(CARWASH_SERVICES[0]);
+  const [selectedDate, setSelectedDate] = useState<string>('Hoy, ' + new Date().toLocaleDateString('es-AR', { weekday: 'short', day: 'numeric', month: 'short' }));
+  const [selectedTime, setSelectedTime] = useState<string>('14:30');
+  
+  // Client & Vehicle form
+  const [clientName, setClientName] = useState<string>('');
+  const [clientPhone, setClientPhone] = useState<string>('');
+  const [vehicleModel, setVehicleModel] = useState<string>('');
+  const [vehiclePlate, setVehiclePlate] = useState<string>('');
+  const [notes, setNotes] = useState<string>('');
+
+  // Add-on extras
+  const [includeEngine, setIncludeEngine] = useState<boolean>(false);
+  const [includeScent, setIncludeScent] = useState<boolean>(false);
+
+  const dates = [
+    { label: 'Hoy', value: 'Hoy, ' + new Date().toLocaleDateString('es-AR', { day: 'numeric', month: 'short' }) },
+    { label: 'Mañana', value: 'Mañana, 28 Oct' },
+    { label: 'Jueves', value: 'Jueves, 29 Oct' },
+    { label: 'Viernes', value: 'Viernes, 30 Oct' },
+    { label: 'Sábado', value: 'Sábado, 31 Oct' },
+  ];
+
+  const times = ['08:30', '10:00', '11:30', '13:00', '14:30', '16:00', '17:30', '19:00'];
+
+  const basePrice = Math.round(selectedService.basePrice * selectedVehicle.surchargeMultiplier);
+  const enginePrice = includeEngine ? 9000 : 0;
+  const scentPrice = includeScent ? 4500 : 0;
+  const totalPrice = basePrice + enginePrice + scentPrice;
+
+  // Build formatted WhatsApp message
+  const whatsappMessage = `
+*NUEVA RESERVA — PAKOVA CAR WASH* 🚗✨
+-----------------------------------------
+• *Cliente:* ${clientName || 'Sin especificar'}
+• *Teléfono:* ${clientPhone || 'Sin especificar'}
+• *Vehículo:* ${vehicleModel || 'No especificado'} (${selectedVehicle.name})
+• *Patente:* ${vehiclePlate ? vehiclePlate.toUpperCase() : 'A confirmar'}
+
+• *Servicio:* ${selectedService.name}
+${includeEngine ? '• *Extra:* Lavado de Motor a Vapor (+ $9.000)\n' : ''}${includeScent ? '• *Extra:* Aromatizante Luxury Black Ice (+ $4.500)\n' : ''}• *Fecha:* ${selectedDate}
+• *Horario:* ${selectedTime} hs
+
+• *TOTAL ESTIMADO:* ${formatPrice(totalPrice)}
+${notes ? `• *Notas:* ${notes}\n` : ''}-----------------------------------------
+_Hola! Quiero confirmar este turno para lavar mi vehículo en Pakova Car Wash._
+`.trim();
+
+  const handleWhatsAppClick = (e: React.MouseEvent) => {
+    if (!clientName || !clientPhone) {
+      alert('Por favor completa tu nombre y teléfono para confirmar la reserva por WhatsApp.');
+      e.preventDefault();
+      return;
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-[#08090B] text-[#F5F5F5] flex flex-col selection:bg-[#20BFFF] selection:text-black">
+      
+      {/* Top Navbar */}
+      <header className="sticky top-0 z-40 bg-[#08090B]/95 backdrop-blur-md border-b border-white/[0.08] px-6 lg:px-12 py-3.5">
+        <div className="max-w-6xl mx-auto flex items-center justify-between">
+          <Link
+            href="/"
+            className="flex items-center gap-2 text-xs font-semibold text-[#A6A8AD] hover:text-white transition-colors group"
+          >
+            <ArrowLeft className="w-4 h-4 transition-transform group-hover:-translate-x-1" />
+            <span>Volver a Pakova</span>
+          </Link>
+
+          <div className="flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-[#20BFFF]" />
+            <span className="text-sm font-bold tracking-wider text-white uppercase">
+              Pakova Car Wash
+            </span>
+          </div>
+
+          <a
+            href="https://www.tiktok.com/@pakova.car.wash"
+            target="_blank"
+            rel="noreferrer"
+            className="text-xs text-gray-400 hover:text-[#20BFFF] transition-colors hidden sm:block"
+          >
+            TikTok Oficial ↗
+          </a>
+        </div>
+      </header>
+
+      {/* Hero Header Banner */}
+      <section className="relative w-full py-12 lg:py-16 px-6 border-b border-white/[0.08] overflow-hidden">
+        <div
+          className="absolute inset-0 bg-cover bg-center opacity-30"
+          style={{
+            backgroundImage: `url('/images/photo-carwash.jpg')`,
+            backgroundPosition: 'center 20%',
+          }}
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#08090B] via-[#08090B]/90 to-transparent" />
+
+        <div className="relative z-10 max-w-4xl mx-auto flex flex-col items-center text-center">
+          <div className="mb-4 h-24 sm:h-28 flex items-center justify-center">
+            <img
+              src="/logos/logo-carwash.png"
+              alt="Pakova Car Wash"
+              className="max-h-full max-w-full object-contain drop-shadow-2xl"
+            />
+          </div>
+          <span className="text-[11px] font-bold uppercase tracking-widest text-[#20BFFF] mb-2 px-3 py-1 rounded-full bg-[#20BFFF]/10 border border-[#20BFFF]/20">
+            Reserva de Lavado & Detailing Online
+          </span>
+          <h1 className="text-2xl sm:text-4xl font-black text-white tracking-tight uppercase mb-2">
+            Tu vehículo, como nuevo
+          </h1>
+          <p className="text-xs sm:text-sm text-[#A6A8AD] max-w-lg leading-relaxed">
+            Elegí el tipo de vehículo, seleccioná el tratamiento que necesita y confirmá tu turno directamente por WhatsApp.
+          </p>
+        </div>
+      </section>
+
+      {/* Main Form Section */}
+      <main className="flex-1 max-w-6xl mx-auto w-full px-4 sm:px-6 py-8 sm:py-12">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          
+          {/* Left Column: Interactive Stepper Form (8 cols) */}
+          <div className="lg:col-span-7 xl:col-span-8 space-y-8">
+            
+            {/* Step 1: Select Vehicle Type */}
+            <section className="bg-[#111318] p-5 sm:p-6 rounded-2xl border border-white/[0.08]">
+              <div className="flex items-center gap-2 mb-4">
+                <span className="w-6 h-6 rounded-lg bg-[#20BFFF]/10 border border-[#20BFFF]/30 text-[#20BFFF] text-xs font-bold flex items-center justify-center">
+                  1
+                </span>
+                <h2 className="text-sm sm:text-base font-bold text-white uppercase tracking-wider">
+                  Tipo de Vehículo
+                </h2>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {VEHICLE_TYPES.map((v) => {
+                  const isSelected = selectedVehicle.id === v.id;
+                  return (
+                    <button
+                      key={v.id}
+                      type="button"
+                      onClick={() => setSelectedVehicle(v)}
+                      className={`p-4 rounded-xl border text-left transition-all flex items-center gap-3.5 ${
+                        isSelected
+                          ? 'bg-[#182635] border-[#20BFFF] shadow-md'
+                          : 'bg-[#08090B]/60 border-white/[0.06] hover:border-white/20'
+                      }`}
+                    >
+                      <div
+                        className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${
+                          isSelected
+                            ? 'bg-[#20BFFF] text-[#08090B]'
+                            : 'bg-white/5 text-gray-400'
+                        }`}
+                      >
+                        <Car className="w-5 h-5 stroke-[1.8]" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="text-xs font-bold text-white truncate">{v.name}</div>
+                        <div className="text-[11px] text-gray-400 mt-0.5">
+                          {v.surchargeMultiplier === 1
+                            ? 'Tarifa estándar'
+                            : v.surchargeMultiplier > 1
+                            ? `+${Math.round((v.surchargeMultiplier - 1) * 100)}% por porte`
+                            : '-30% porte reducido'}
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* Step 2: Select Wash Package */}
+            <section className="bg-[#111318] p-5 sm:p-6 rounded-2xl border border-white/[0.08]">
+              <div className="flex items-center gap-2 mb-4">
+                <span className="w-6 h-6 rounded-lg bg-[#20BFFF]/10 border border-[#20BFFF]/30 text-[#20BFFF] text-xs font-bold flex items-center justify-center">
+                  2
+                </span>
+                <h2 className="text-sm sm:text-base font-bold text-white uppercase tracking-wider">
+                  Nivel de Servicio o Tratamiento
+                </h2>
+              </div>
+
+              <div className="space-y-3">
+                {CARWASH_SERVICES.map((srv) => {
+                  const isSelected = selectedService.id === srv.id;
+                  const price = Math.round(srv.basePrice * selectedVehicle.surchargeMultiplier);
+
+                  return (
+                    <div
+                      key={srv.id}
+                      onClick={() => setSelectedService(srv)}
+                      className={`p-4 sm:p-5 rounded-xl border transition-all cursor-pointer ${
+                        isSelected
+                          ? 'bg-[#182635] border-[#20BFFF] shadow-md'
+                          : 'bg-[#08090B]/60 border-white/[0.06] hover:border-white/20'
+                      }`}
+                    >
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
+                        <div className="flex items-center gap-2">
+                          <h3 className="font-bold text-sm sm:text-base text-white">{srv.name}</h3>
+                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/5 border border-white/10 text-gray-300">
+                            ~{srv.durationMinutes} min
+                          </span>
+                        </div>
+                        <span className="text-base sm:text-lg font-extrabold text-[#20BFFF]">
+                          {formatPrice(price)}
+                        </span>
+                      </div>
+
+                      <p className="text-xs text-gray-300 mb-3 leading-relaxed">
+                        {srv.description}
+                      </p>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-2 border-t border-white/[0.06]">
+                        {srv.features.map((feat, i) => (
+                          <div key={i} className="flex items-center gap-1.5 text-[11px] text-gray-400">
+                            <CheckCircle2 className="w-3.5 h-3.5 text-[#20BFFF] shrink-0" />
+                            <span>{feat}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Optional Extras */}
+              <div className="mt-5 pt-4 border-t border-white/[0.06] space-y-2.5">
+                <span className="text-[11px] uppercase tracking-wider font-semibold text-gray-400 block mb-2">
+                  Adicionales Opcionales:
+                </span>
+                
+                <label className="flex items-center justify-between p-3 rounded-xl bg-[#08090B]/40 border border-white/[0.05] cursor-pointer hover:border-white/10">
+                  <div className="flex items-center gap-3">
+                    <input
+                      type="checkbox"
+                      checked={includeEngine}
+                      onChange={(e) => setIncludeEngine(e.target.checked)}
+                      className="w-4 h-4 rounded text-[#20BFFF] focus:ring-0 bg-black border-white/20 cursor-pointer"
+                    />
+                    <div>
+                      <span className="text-xs font-semibold text-white block">Lavado de Motor a Vapor Profesional</span>
+                      <span className="text-[11px] text-gray-400">Desengrasado seguro con protección dieléctrica</span>
+                    </div>
+                  </div>
+                  <span className="text-xs font-bold text-white">+ $9.000</span>
+                </label>
+
+                <label className="flex items-center justify-between p-3 rounded-xl bg-[#08090B]/40 border border-white/[0.05] cursor-pointer hover:border-white/10">
+                  <div className="flex items-center gap-3">
+                    <input
+                      type="checkbox"
+                      checked={includeScent}
+                      onChange={(e) => setIncludeScent(e.target.checked)}
+                      className="w-4 h-4 rounded text-[#20BFFF] focus:ring-0 bg-black border-white/20 cursor-pointer"
+                    />
+                    <div>
+                      <span className="text-xs font-semibold text-white block">Aromatizante Premium Luxury Black Ice</span>
+                      <span className="text-[11px] text-gray-400">Difusor de madera noble para habitáculo</span>
+                    </div>
+                  </div>
+                  <span className="text-xs font-bold text-white">+ $4.500</span>
+                </label>
+              </div>
+            </section>
+
+            {/* Step 3: Date & Time Picker */}
+            <section className="bg-[#111318] p-5 sm:p-6 rounded-2xl border border-white/[0.08]">
+              <div className="flex items-center gap-2 mb-4">
+                <span className="w-6 h-6 rounded-lg bg-[#20BFFF]/10 border border-[#20BFFF]/30 text-[#20BFFF] text-xs font-bold flex items-center justify-center">
+                  3
+                </span>
+                <h2 className="text-sm sm:text-base font-bold text-white uppercase tracking-wider">
+                  Día y Horario
+                </h2>
+              </div>
+
+              {/* Day Selection */}
+              <div className="mb-4">
+                <span className="text-xs font-semibold text-gray-300 block mb-2">Selecciona el día:</span>
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                  {dates.map((d) => (
+                    <button
+                      key={d.value}
+                      type="button"
+                      onClick={() => setSelectedDate(d.value)}
+                      className={`p-2.5 rounded-xl text-xs font-medium border text-center transition-all ${
+                        selectedDate === d.value
+                          ? 'bg-[#20BFFF] text-[#08090B] border-[#20BFFF] font-bold shadow-md'
+                          : 'bg-[#08090B]/60 border-white/[0.06] text-gray-300 hover:border-white/20'
+                      }`}
+                    >
+                      {d.value}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Time Selection */}
+              <div>
+                <span className="text-xs font-semibold text-gray-300 block mb-2">Selecciona el horario:</span>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {times.map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() => setSelectedTime(t)}
+                      className={`py-2 px-3 rounded-xl text-xs font-medium border text-center transition-all ${
+                        selectedTime === t
+                          ? 'bg-[#20BFFF] text-[#08090B] border-[#20BFFF] font-bold shadow-md'
+                          : 'bg-[#08090B]/60 border-white/[0.06] text-gray-300 hover:border-white/20'
+                      }`}
+                    >
+                      {t} hs
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </section>
+
+            {/* Step 4: Client & Vehicle Details */}
+            <section className="bg-[#111318] p-5 sm:p-6 rounded-2xl border border-white/[0.08]">
+              <div className="flex items-center gap-2 mb-4">
+                <span className="w-6 h-6 rounded-lg bg-[#20BFFF]/10 border border-[#20BFFF]/30 text-[#20BFFF] text-xs font-bold flex items-center justify-center">
+                  4
+                </span>
+                <h2 className="text-sm sm:text-base font-bold text-white uppercase tracking-wider">
+                  Datos del Vehículo y de Contacto
+                </h2>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-300 mb-1.5">
+                    Tu Nombre y Apellido *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Ej: Nicolás Gómez"
+                    value={clientName}
+                    onChange={(e) => setClientName(e.target.value)}
+                    className="w-full px-4 py-2.5 rounded-xl bg-[#08090B] border border-white/10 text-white text-xs focus:outline-none focus:border-[#20BFFF]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-gray-300 mb-1.5">
+                    Teléfono / WhatsApp *
+                  </label>
+                  <input
+                    type="tel"
+                    required
+                    placeholder="Ej: +54 9 11 1234-5678"
+                    value={clientPhone}
+                    onChange={(e) => setClientPhone(e.target.value)}
+                    className="w-full px-4 py-2.5 rounded-xl bg-[#08090B] border border-white/10 text-white text-xs focus:outline-none focus:border-[#20BFFF]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-gray-300 mb-1.5">
+                    Marca y Modelo del Vehículo
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Ej: VW Golf GTI / Toyota Hilux"
+                    value={vehicleModel}
+                    onChange={(e) => setVehicleModel(e.target.value)}
+                    className="w-full px-4 py-2.5 rounded-xl bg-[#08090B] border border-white/10 text-white text-xs focus:outline-none focus:border-[#20BFFF]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-gray-300 mb-1.5">
+                    Patente / Matrícula
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Ej: AF 123 CD"
+                    value={vehiclePlate}
+                    onChange={(e) => setVehiclePlate(e.target.value)}
+                    className="w-full px-4 py-2.5 rounded-xl bg-[#08090B] border border-white/10 text-white text-xs focus:outline-none focus:border-[#20BFFF] uppercase font-mono"
+                  />
+                </div>
+              </div>
+
+              <div className="mt-4">
+                <label className="block text-xs font-semibold text-gray-300 mb-1.5">
+                  Observaciones o indicaciones especiales (Opcional)
+                </label>
+                <input
+                  type="text"
+                  placeholder="Ej: Mancha difícil en asiento trasero / Cuidado con llantas pulidas"
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl bg-[#08090B] border border-white/10 text-white text-xs focus:outline-none focus:border-[#20BFFF]"
+                />
+              </div>
+            </section>
+
+          </div>
+
+          {/* Right Column: Sticky Summary & WhatsApp Action (4 cols) */}
+          <div className="lg:col-span-5 xl:col-span-4 sticky top-20">
+            <div className="bg-[#111318] rounded-2xl border border-white/[0.08] p-6 shadow-2xl">
+              <h3 className="text-sm font-bold text-white uppercase tracking-wider mb-4 pb-3 border-b border-white/[0.08]">
+                Resumen de la Reserva
+              </h3>
+
+              <div className="space-y-3 text-xs mb-6">
+                <div className="flex justify-between py-1 border-b border-white/[0.05]">
+                  <span className="text-gray-400">Vehículo:</span>
+                  <span className="font-semibold text-white text-right">
+                    {selectedVehicle.name}
+                  </span>
+                </div>
+
+                <div className="flex justify-between py-1 border-b border-white/[0.05]">
+                  <span className="text-gray-400">Servicio:</span>
+                  <span className="font-semibold text-white text-right">
+                    {selectedService.name}
+                  </span>
+                </div>
+
+                <div className="flex justify-between py-1 border-b border-white/[0.05]">
+                  <span className="text-gray-400">Fecha y Turno:</span>
+                  <span className="font-semibold text-[#20BFFF] text-right">
+                    {selectedDate} a las {selectedTime} hs
+                  </span>
+                </div>
+
+                {vehicleModel && (
+                  <div className="flex justify-between py-1 border-b border-white/[0.05]">
+                    <span className="text-gray-400">Auto / Patente:</span>
+                    <span className="font-medium text-white text-right">
+                      {vehicleModel} {vehiclePlate ? `(${vehiclePlate.toUpperCase()})` : ''}
+                    </span>
+                  </div>
+                )}
+
+                {includeEngine && (
+                  <div className="flex justify-between py-1 border-b border-white/[0.05]">
+                    <span className="text-gray-400">+ Motor a Vapor:</span>
+                    <span className="font-semibold text-white">$9.000</span>
+                  </div>
+                )}
+
+                {includeScent && (
+                  <div className="flex justify-between py-1 border-b border-white/[0.05]">
+                    <span className="text-gray-400">+ Aromatizante Luxury:</span>
+                    <span className="font-semibold text-white">$4.500</span>
+                  </div>
+                )}
+
+                <div className="flex justify-between items-baseline pt-3">
+                  <span className="text-sm font-bold text-gray-300">Total a Pagar:</span>
+                  <span className="text-xl font-extrabold text-[#20BFFF]">
+                    {formatPrice(totalPrice)}
+                  </span>
+                </div>
+              </div>
+
+              {/* WHATSAPP CTA BUTTON */}
+              <a
+                href={createWhatsAppUrl(whatsappMessage)}
+                target="_blank"
+                rel="noreferrer"
+                onClick={handleWhatsAppClick}
+                className="w-full py-4 px-6 rounded-xl bg-[#20BFFF] hover:bg-[#1bb0ec] text-[#08090B] font-extrabold text-xs uppercase tracking-wider flex items-center justify-center gap-2.5 transition-all shadow-xl active:scale-95"
+              >
+                <Phone className="w-4 h-4 stroke-[2.2]" />
+                <span>Confirmar Reserva por WhatsApp</span>
+                <ArrowRight className="w-4 h-4" />
+              </a>
+
+              <p className="text-[11px] text-gray-500 text-center mt-3 leading-relaxed">
+                Al hacer clic se abrirá un chat directo de WhatsApp con los datos cargados para coordinar la entrega.
+              </p>
+
+              <div className="mt-6 pt-5 border-t border-white/[0.08] space-y-2 text-[11px] text-gray-400">
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-[#20BFFF] shrink-0" />
+                  <span>Pago presencial en el local (Efectivo / Transferencia).</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-[#20BFFF] shrink-0" />
+                  <span>Llegá 5 minutos antes para el chequeo del vehículo.</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </main>
+
+      {/* Compact Footer */}
+      <footer className="w-full bg-[#08090B] border-t border-white/[0.08] py-6 px-6 text-center text-xs text-gray-500">
+        <p>Pakova Car Wash · Tu vehículo, como nuevo. © {new Date().getFullYear()}</p>
+      </footer>
+
+    </div>
+  );
+}

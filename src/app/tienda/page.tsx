@@ -1,0 +1,579 @@
+'use client';
+
+import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
+import {
+  ArrowLeft,
+  ShoppingBag,
+  Plus,
+  Minus,
+  Trash2,
+  X,
+  Search,
+  Filter,
+  Check,
+  Star,
+  Phone,
+  ArrowRight,
+  ShieldCheck,
+  Truck,
+} from 'lucide-react';
+import { STORE_PRODUCTS } from '@/data/mockData';
+import { CartItem, Product } from '@/types';
+import { createWhatsAppUrl, formatPrice } from '@/utils/whatsapp';
+
+export default function TiendaPage() {
+  const [selectedCategory, setSelectedCategory] = useState<string>('todos');
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [cartItems, setCartItems] = useState<CartItem[]>([]);
+  const [isCartOpen, setIsCartOpen] = useState<boolean>(false);
+  const [addedProductId, setAddedProductId] = useState<string | null>(null);
+
+  // Checkout form
+  const [deliveryType, setDeliveryType] = useState<'local' | 'envio'>('local');
+  const [clientName, setClientName] = useState<string>('');
+  const [clientPhone, setClientPhone] = useState<string>('');
+  const [clientAddress, setClientAddress] = useState<string>('');
+  const [clientNotes, setClientNotes] = useState<string>('');
+
+  // Local storage cart sync
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem('pakova_shop_cart');
+      if (stored) setCartItems(JSON.parse(stored));
+    } catch (e) {}
+  }, []);
+
+  const saveCart = (items: CartItem[]) => {
+    setCartItems(items);
+    try {
+      localStorage.setItem('pakova_shop_cart', JSON.stringify(items));
+    } catch (e) {}
+  };
+
+  const handleAddToCart = (product: Product) => {
+    const existingIndex = cartItems.findIndex((i) => i.product.id === product.id);
+    let updated: CartItem[];
+    if (existingIndex > -1) {
+      updated = [...cartItems];
+      updated[existingIndex].quantity += 1;
+    } else {
+      updated = [...cartItems, { product, quantity: 1 }];
+    }
+    saveCart(updated);
+    setAddedProductId(product.id);
+    setTimeout(() => setAddedProductId(null), 1200);
+  };
+
+  const handleUpdateQuantity = (productId: string, quantity: number) => {
+    if (quantity <= 0) {
+      const updated = cartItems.filter((i) => i.product.id !== productId);
+      saveCart(updated);
+    } else {
+      const updated = cartItems.map((i) =>
+        i.product.id === productId ? { ...i, quantity } : i
+      );
+      saveCart(updated);
+    }
+  };
+
+  const categories = [
+    { id: 'todos', label: 'Todos los Productos' },
+    { id: 'perfumes', label: 'Perfumes Originales' },
+    { id: 'ropa', label: 'Ropa & Streetwear' },
+    { id: 'accesorios', label: 'Accesorios & Billeteras' },
+    { id: 'cuidado', label: 'Grooming & Auto Care' },
+  ];
+
+  // Filtering
+  const filteredProducts = STORE_PRODUCTS.filter((p) => {
+    const matchesCat = selectedCategory === 'todos' || p.category === selectedCategory;
+    const matchesSearch =
+      p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      p.brand.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      p.description.toLowerCase().includes(searchQuery.toLowerCase());
+    return matchesCat && matchesSearch;
+  });
+
+  const cartCount = cartItems.reduce((acc, i) => acc + i.quantity, 0);
+  const subtotal = cartItems.reduce((acc, i) => acc + i.product.price * i.quantity, 0);
+  const deliveryCost = deliveryType === 'envio' ? 3500 : 0;
+  const total = subtotal + deliveryCost;
+
+  // Build structured WhatsApp message for purchase completion
+  const itemsText = cartItems
+    .map(
+      (item, idx) =>
+        `${idx + 1}. *${item.product.name}*\n   • Cantidad: ${item.quantity} | Subtotal: ${formatPrice(
+          item.product.price * item.quantity
+        )}`
+    )
+    .join('\n');
+
+  const whatsappMessage = `
+*NUEVO PEDIDO — TELEPHONE SHOP* 🛍️✨
+-----------------------------------------
+• *Cliente:* ${clientName || 'Sin especificar'}
+• *Teléfono:* ${clientPhone || 'Sin especificar'}
+• *Modalidad:* ${deliveryType === 'local' ? 'Retiro en el local (Pakova)' : 'Envío a domicilio (+ $3.500)'}
+${deliveryType === 'envio' && clientAddress ? `• *Dirección de Entrega:* ${clientAddress}\n` : ''}
+*PRODUCTOS SELECCIONADOS:*
+${itemsText || 'Sin productos'}
+
+-----------------------------------------
+• *Subtotal:* ${formatPrice(subtotal)}
+${deliveryType === 'envio' ? `• *Envío:* $3.500\n` : ''}• *TOTAL FINAL:* ${formatPrice(total)}
+${clientNotes ? `• *Notas:* ${clientNotes}\n` : ''}-----------------------------------------
+_Hola! Quiero finalizar mi compra en Telephone Shop y coordinar el pago/entrega._
+`.trim();
+
+  const handleCheckoutClick = (e: React.MouseEvent) => {
+    if (cartItems.length === 0) {
+      alert('Tu carrito está vacío. Agrega productos antes de finalizar.');
+      e.preventDefault();
+      return;
+    }
+    if (!clientName || !clientPhone) {
+      alert('Por favor ingresa tu Nombre y Teléfono antes de finalizar por WhatsApp.');
+      e.preventDefault();
+      return;
+    }
+    if (deliveryType === 'envio' && !clientAddress) {
+      alert('Por favor ingresa tu dirección de entrega.');
+      e.preventDefault();
+      return;
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-[#08090B] text-[#F5F5F5] flex flex-col selection:bg-[#E32636] selection:text-white">
+      
+      {/* Top Navbar */}
+      <header className="sticky top-0 z-40 bg-[#08090B]/95 backdrop-blur-md border-b border-white/[0.08] px-6 lg:px-12 py-3.5">
+        <div className="max-w-7xl mx-auto flex items-center justify-between">
+          <Link
+            href="/"
+            className="flex items-center gap-2 text-xs font-semibold text-[#A6A8AD] hover:text-white transition-colors group"
+          >
+            <ArrowLeft className="w-4 h-4 transition-transform group-hover:-translate-x-1" />
+            <span>Volver a Pakova</span>
+          </Link>
+
+          <div className="flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-[#E32636]" />
+            <span className="text-sm font-bold tracking-wider text-white uppercase">
+              Telephone Shop
+            </span>
+          </div>
+
+          <button
+            onClick={() => setIsCartOpen(true)}
+            className="relative px-3 py-1.5 rounded-lg bg-[#E32636]/15 hover:bg-[#E32636]/30 border border-[#E32636]/40 text-white text-xs font-semibold flex items-center gap-2 transition-all active:scale-95"
+          >
+            <ShoppingBag className="w-4 h-4 text-[#E32636]" />
+            <span>Carrito</span>
+            {cartCount > 0 && (
+              <span className="w-5 h-5 rounded-full bg-[#E32636] text-white text-[10px] font-bold flex items-center justify-center">
+                {cartCount}
+              </span>
+            )}
+          </button>
+        </div>
+      </header>
+
+      {/* Hero Header Banner */}
+      <section className="relative w-full py-12 lg:py-16 px-6 border-b border-white/[0.08] overflow-hidden">
+        <div
+          className="absolute inset-0 bg-cover bg-center opacity-30"
+          style={{
+            backgroundImage: `url('/images/photo-shop.jpg')`,
+            backgroundPosition: 'center 20%',
+          }}
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#08090B] via-[#08090B]/90 to-transparent" />
+
+        <div className="relative z-10 max-w-4xl mx-auto flex flex-col items-center text-center">
+          <div className="mb-4 h-20 sm:h-24 flex items-center justify-center">
+            <div className="p-3 rounded-2xl bg-[#E32636] shadow-2xl border border-white/10">
+              <img
+                src="/logos/logo-telephoneshop.png"
+                alt="Telephone Shop"
+                className="h-14 sm:h-16 w-auto object-contain"
+              />
+            </div>
+          </div>
+
+          <span className="text-[11px] font-bold uppercase tracking-widest text-[#E32636] mb-2 px-3 py-1 rounded-full bg-[#E32636]/10 border border-[#E32636]/20">
+            E-Commerce Exclusivo
+          </span>
+
+          <h1 className="text-2xl sm:text-4xl font-black text-white tracking-tight uppercase mb-2">
+            Todo lo que buscas, en un solo lugar
+          </h1>
+
+          <p className="text-xs sm:text-sm text-[#A6A8AD] max-w-lg leading-relaxed mb-6">
+            Perfumería importada 100% original, indumentaria streetwear seleccionada y accesorios de vanguardia.
+          </p>
+
+          {/* Search bar */}
+          <div className="w-full max-w-md relative">
+            <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              placeholder="Buscar por marca o producto (ej: Chanel, Sauvage, Gorra, Cuero)..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#111318]/90 border border-white/10 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-[#E32636]"
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* Main E-Commerce Content */}
+      <main className="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 py-8">
+        
+        {/* Categories Bar */}
+        <div className="flex items-center gap-2 overflow-x-auto pb-4 mb-6 border-b border-white/[0.06] scrollbar-none">
+          <Filter className="w-3.5 h-3.5 text-gray-500 mr-1 shrink-0" />
+          {categories.map((cat) => (
+            <button
+              key={cat.id}
+              onClick={() => setSelectedCategory(cat.id)}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all ${
+                selectedCategory === cat.id
+                  ? 'bg-[#E32636] text-white shadow-md'
+                  : 'bg-[#111318] text-gray-400 hover:text-white border border-white/[0.06]'
+              }`}
+            >
+              {cat.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Product Grid */}
+        {filteredProducts.length === 0 ? (
+          <div className="text-center py-16">
+            <ShoppingBag className="w-12 h-12 text-gray-600 mx-auto mb-3 stroke-[1.5]" />
+            <h3 className="text-sm font-bold text-white mb-1">No se encontraron productos</h3>
+            <p className="text-xs text-gray-400">Intenta buscar con otra palabra clave o selecciona otra categoría.</p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+            {filteredProducts.map((prod) => {
+              const isAdded = addedProductId === prod.id;
+              return (
+                <div
+                  key={prod.id}
+                  className="group rounded-2xl bg-[#111318] border border-white/[0.08] hover:border-[#E32636]/50 overflow-hidden flex flex-col justify-between transition-all duration-300 hover:shadow-xl"
+                >
+                  {/* Product Image */}
+                  <div className="relative aspect-square overflow-hidden bg-black/40">
+                    <img
+                      src={prod.image}
+                      alt={prod.name}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    />
+                    <div className="absolute top-2.5 left-2.5 flex flex-col gap-1">
+                      <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-[#08090B]/85 text-gray-200 border border-white/10">
+                        {prod.brand}
+                      </span>
+                      {prod.featured && (
+                        <span className="text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-[#E32636] text-white flex items-center gap-1 shadow-sm">
+                          <Star className="w-2.5 h-2.5 fill-current" /> Destacado
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Product Info */}
+                  <div className="p-4 flex flex-col flex-1 justify-between">
+                    <div>
+                      <h4 className="font-bold text-sm text-white group-hover:text-[#E32636] transition-colors line-clamp-1">
+                        {prod.name}
+                      </h4>
+                      <p className="text-xs text-gray-400 mt-1 line-clamp-2 leading-relaxed">
+                        {prod.description}
+                      </p>
+                    </div>
+
+                    <div className="mt-4 pt-3 border-t border-white/[0.06] flex items-center justify-between">
+                      <div>
+                        <span className="text-[10px] uppercase text-gray-500 block font-semibold">Precio</span>
+                        <span className="text-base font-extrabold text-white">
+                          {formatPrice(prod.price)}
+                        </span>
+                      </div>
+
+                      <button
+                        onClick={() => handleAddToCart(prod)}
+                        className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all active:scale-95 ${
+                          isAdded
+                            ? 'bg-emerald-500 text-white'
+                            : 'bg-[#E32636] hover:bg-[#d02030] text-white shadow-md shadow-[#E32636]/20'
+                        }`}
+                      >
+                        {isAdded ? (
+                          <>
+                            <Check className="w-3.5 h-3.5" />
+                            <span>Agregado</span>
+                          </>
+                        ) : (
+                          <>
+                            <Plus className="w-3.5 h-3.5" />
+                            <span>Comprar</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+      </main>
+
+      {/* Cart Drawer (WhatsApp Checkout Flow) */}
+      {isCartOpen && (
+        <div className="fixed inset-0 z-50 overflow-hidden bg-black/80 backdrop-blur-sm animate-fadeIn">
+          <div className="absolute inset-y-0 right-0 max-w-full flex pl-6 sm:pl-10">
+            <div className="w-screen max-w-md bg-[#0f141c] border-l border-white/[0.08] shadow-2xl flex flex-col justify-between">
+              
+              {/* Drawer Header */}
+              <div className="px-6 py-4 border-b border-white/[0.08] flex items-center justify-between bg-black/40">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-lg bg-[#E32636]/15 border border-[#E32636]/30 flex items-center justify-center text-[#E32636]">
+                    <ShoppingBag className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-sm text-white">Carrito de Compras</h3>
+                    <p className="text-[11px] text-gray-400">{cartCount} producto(s) en tu orden</p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setIsCartOpen(false)}
+                  className="p-1.5 text-gray-400 hover:text-white rounded-lg hover:bg-white/5"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* Drawer Body */}
+              <div className="p-6 overflow-y-auto flex-1 space-y-6">
+                {cartItems.length === 0 ? (
+                  <div className="text-center py-16">
+                    <ShoppingBag className="w-14 h-14 text-gray-600 mx-auto mb-3 stroke-[1.2]" />
+                    <h4 className="text-sm font-semibold text-white mb-1">Tu carrito está vacío</h4>
+                    <p className="text-xs text-gray-400 max-w-xs mx-auto mb-6">
+                      Explorá nuestro catálogo y sumá tus fragancias o prendas favoritas.
+                    </p>
+                    <button
+                      onClick={() => setIsCartOpen(false)}
+                      className="px-5 py-2.5 rounded-xl bg-[#E32636] text-white font-bold text-xs uppercase tracking-wider"
+                    >
+                      Continuar Comprando
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    {/* Items List */}
+                    <div className="space-y-3">
+                      {cartItems.map((item) => (
+                        <div
+                          key={item.product.id}
+                          className="p-3 rounded-xl bg-white/[0.02] border border-white/5 flex items-center justify-between gap-3"
+                        >
+                          <img
+                            src={item.product.image}
+                            alt={item.product.name}
+                            className="w-12 h-12 rounded-lg object-cover border border-white/10 shrink-0"
+                          />
+                          <div className="flex-1 min-w-0">
+                            <h5 className="font-semibold text-xs text-white truncate">
+                              {item.product.name}
+                            </h5>
+                            <span className="text-[11px] text-gray-400">
+                              {formatPrice(item.product.price)} c/u
+                            </span>
+
+                            <div className="flex items-center gap-2 mt-1.5">
+                              <button
+                                onClick={() => handleUpdateQuantity(item.product.id, item.quantity - 1)}
+                                className="p-1 rounded bg-white/5 hover:bg-white/10 text-gray-300"
+                              >
+                                <Minus className="w-3 h-3" />
+                              </button>
+                              <span className="text-xs font-bold px-1.5">{item.quantity}</span>
+                              <button
+                                onClick={() => handleUpdateQuantity(item.product.id, item.quantity + 1)}
+                                className="p-1 rounded bg-white/5 hover:bg-white/10 text-gray-300"
+                              >
+                                <Plus className="w-3 h-3" />
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="text-right shrink-0">
+                            <span className="font-bold text-xs text-white block">
+                              {formatPrice(item.product.price * item.quantity)}
+                            </span>
+                            <button
+                              onClick={() => handleUpdateQuantity(item.product.id, 0)}
+                              className="p-1 text-gray-500 hover:text-[#E32636] transition-colors mt-2"
+                              title="Eliminar"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Checkout Details Form */}
+                    <div className="pt-4 border-t border-white/[0.08] space-y-4">
+                      <div>
+                        <span className="text-xs font-bold text-white uppercase tracking-wider block mb-2">
+                          Forma de Entrega:
+                        </span>
+                        <div className="grid grid-cols-2 gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setDeliveryType('local')}
+                            className={`p-3 rounded-xl border text-left transition-all ${
+                              deliveryType === 'local'
+                                ? 'bg-[#E32636]/15 border-[#E32636] text-white'
+                                : 'bg-[#08090B]/60 border-white/[0.06] text-gray-400'
+                            }`}
+                          >
+                            <span className="text-xs font-bold block">Retiro en Pakova</span>
+                            <span className="text-[10px] text-gray-400">Sin costo (Inmediato)</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => setDeliveryType('envio')}
+                            className={`p-3 rounded-xl border text-left transition-all ${
+                              deliveryType === 'envio'
+                                ? 'bg-[#E32636]/15 border-[#E32636] text-white'
+                                : 'bg-[#08090B]/60 border-white/[0.06] text-gray-400'
+                            }`}
+                          >
+                            <span className="text-xs font-bold block">Envío Moto / Correo</span>
+                            <span className="text-[10px] text-gray-400">+$3.500</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-gray-300 mb-1">
+                          Tu Nombre Completo *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          placeholder="Ej: Marcelo Fernández"
+                          value={clientName}
+                          onChange={(e) => setClientName(e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl bg-[#08090B] border border-white/10 text-white text-xs focus:outline-none focus:border-[#E32636]"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-gray-300 mb-1">
+                          Teléfono WhatsApp *
+                        </label>
+                        <input
+                          type="tel"
+                          required
+                          placeholder="Ej: +54 9 11 9876-5432"
+                          value={clientPhone}
+                          onChange={(e) => setClientPhone(e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl bg-[#08090B] border border-white/10 text-white text-xs focus:outline-none focus:border-[#E32636]"
+                        />
+                      </div>
+
+                      {deliveryType === 'envio' && (
+                        <div>
+                          <label className="block text-xs font-semibold text-gray-300 mb-1">
+                            Dirección de Entrega *
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            placeholder="Calle, Número, Piso/Depto, Localidad"
+                            value={clientAddress}
+                            onChange={(e) => setClientAddress(e.target.value)}
+                            className="w-full px-3 py-2 rounded-xl bg-[#08090B] border border-white/10 text-white text-xs focus:outline-none focus:border-[#E32636]"
+                          />
+                        </div>
+                      )}
+
+                      <div>
+                        <label className="block text-xs font-semibold text-gray-300 mb-1">
+                          Notas o aclaraciones (Opcional)
+                        </label>
+                        <input
+                          type="text"
+                          placeholder="Ej: Si es perfume, para regalo"
+                          value={clientNotes}
+                          onChange={(e) => setClientNotes(e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl bg-[#08090B] border border-white/10 text-white text-xs focus:outline-none focus:border-[#E32636]"
+                        />
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
+
+              {/* Drawer Footer with WHATSAPP ORDER BUTTON */}
+              {cartItems.length > 0 && (
+                <div className="p-6 border-t border-white/[0.08] bg-black/40 space-y-3">
+                  <div className="space-y-1.5 text-xs">
+                    <div className="flex justify-between text-gray-400">
+                      <span>Subtotal</span>
+                      <span>{formatPrice(subtotal)}</span>
+                    </div>
+                    {deliveryType === 'envio' && (
+                      <div className="flex justify-between text-gray-400">
+                        <span>Envío</span>
+                        <span>$3.500</span>
+                      </div>
+                    )}
+                    <div className="flex justify-between text-base font-extrabold text-white pt-2 border-t border-white/[0.06]">
+                      <span>Total</span>
+                      <span className="text-[#E32636]">{formatPrice(total)}</span>
+                    </div>
+                  </div>
+
+                  <a
+                    href={createWhatsAppUrl(whatsappMessage)}
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={handleCheckoutClick}
+                    className="w-full py-3.5 px-4 rounded-xl bg-[#E32636] hover:bg-[#d02030] text-white font-extrabold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all shadow-lg shadow-[#E32636]/20 active:scale-95"
+                  >
+                    <Phone className="w-4 h-4 stroke-[2.2]" />
+                    <span>Finalizar Pedido por WhatsApp</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </a>
+
+                  <p className="text-[10px] text-gray-500 text-center">
+                    Se abrirá WhatsApp con el detalle completo de tus productos y datos para coordinar el pago.
+                  </p>
+                </div>
+              )}
+
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Compact Footer */}
+      <footer className="w-full bg-[#08090B] border-t border-white/[0.08] py-6 px-6 text-center text-xs text-gray-500">
+        <p>Telephone Shop · Exclusivo en Complejo Pakova. © {new Date().getFullYear()}</p>
+      </footer>
+
+    </div>
+  );
+}

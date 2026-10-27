@@ -1,0 +1,17 @@
+{
+  "name": "Pakova - Car Wash, Tienda & Barbería",
+  "short_name": "Pakova",
+  "description": "Tu estilo, tu comodidad, en un solo lugar. Barbería, Car Wash y Tienda exclusiva.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#080b0f",
+  "theme_color": "#080b0f",
+  "icons": [
+    {
+      "src": "/icons/icon-512.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
