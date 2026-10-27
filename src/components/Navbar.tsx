@@ -23,12 +23,20 @@ export const Navbar: React.FC<NavbarProps> = ({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [clickCount, setClickCount] = useState(0);
   const clickTimerRef = React.useRef<NodeJS.Timeout | null>(null);
+  const longPressTimerRef = React.useRef<NodeJS.Timeout | null>(null);
+
+  const triggerAdminBackdoor = () => {
+    if (typeof navigator !== 'undefined' && navigator.vibrate) {
+      navigator.vibrate([40, 60, 40]);
+    }
+    window.dispatchEvent(new Event('pakova_secret_admin_trigger'));
+  };
 
   const handleBrandClick = () => {
     setClickCount((prev) => {
       const next = prev + 1;
       if (next >= 3) {
-        window.dispatchEvent(new Event('pakova_secret_admin_trigger'));
+        triggerAdminBackdoor();
         return 0;
       }
       return next;
@@ -42,6 +50,20 @@ export const Navbar: React.FC<NavbarProps> = ({
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const startLongPress = () => {
+    cancelLongPress();
+    longPressTimerRef.current = setTimeout(() => {
+      triggerAdminBackdoor();
+    }, 1600); // 1.6 segundos manteniendo presionado
+  };
+
+  const cancelLongPress = () => {
+    if (longPressTimerRef.current) {
+      clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+  };
+
   return (
     <header className="sticky top-0 z-50 w-full bg-[#08090B] border-b border-white/[0.07] px-6 lg:px-12 py-3.5 transition-colors">
       <div className="max-w-[1600px] mx-auto flex items-center justify-between">
@@ -50,7 +72,13 @@ export const Navbar: React.FC<NavbarProps> = ({
         <div className="flex items-center">
           <button
             onClick={handleBrandClick}
-            className="text-left focus:outline-none group select-none"
+            onTouchStart={startLongPress}
+            onTouchEnd={cancelLongPress}
+            onTouchCancel={cancelLongPress}
+            onMouseDown={startLongPress}
+            onMouseUp={cancelLongPress}
+            onMouseLeave={cancelLongPress}
+            className="text-left focus:outline-none group select-none cursor-pointer"
             title="Pakova"
           >
             <span className="text-2xl sm:text-[26px] font-black tracking-tight text-[#F5F5F5] group-hover:text-white transition-colors">
@@ -239,6 +267,20 @@ export const Navbar: React.FC<NavbarProps> = ({
           >
             Contacto
           </button>
+
+          <div className="pt-2 border-t border-white/[0.06] flex items-center justify-between text-[10px] text-gray-500 px-2 select-none">
+            <span>Pilar, Ñeembucú · Paraguay</span>
+            <span
+              onClick={() => {
+                setMobileMenuOpen(false);
+                triggerAdminBackdoor();
+              }}
+              className="w-4 h-4 rounded-full bg-white/[0.03] active:bg-[#20BFFF]/30 inline-flex items-center justify-center cursor-default"
+              title=""
+            >
+              ·
+            </span>
+          </div>
         </div>
       )}
     </header>

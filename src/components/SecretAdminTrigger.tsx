@@ -107,22 +107,22 @@ export const SecretAdminTrigger: React.FC = () => {
                 setIsOpen(false);
                 setPin('');
               }}
-              className="flex-1 py-2.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] text-gray-400 text-xs font-semibold"
+              className="px-4 py-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] text-gray-400 text-xs font-semibold"
             >
               Cerrar
             </button>
             <button
               type="submit"
-              className="flex-1 py-2.5 rounded-xl bg-[#20BFFF] hover:bg-[#1bb0ec] text-[#08090B] font-extrabold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all"
+              className="flex-1 py-3 rounded-xl bg-[#20BFFF] hover:bg-[#1bb0ec] text-[#08090B] font-extrabold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all active:scale-95"
             >
-              <span>Ingresar</span>
-              <ArrowRight className="w-3.5 h-3.5" />
+              <span>Ingresar al Panel</span>
+              <ArrowRight className="w-4 h-4" />
             </button>
           </div>
         </form>
 
-        <p className="text-[10px] text-gray-500 text-center pt-1 border-t border-white/[0.05]">
-          Atajo de teclado: <kbd className="font-mono text-gray-300">Ctrl + Shift + A</kbd> o 3 clics en &quot;Pakova&quot;
+        <p className="text-[10px] text-gray-500 text-center pt-2 border-t border-white/[0.05]">
+          En celular: <strong>3 toques rápidos</strong> o <strong>mantener presionado 2 seg</strong> en &quot;Pakova&quot;
         </p>
       </div>
     </div>
