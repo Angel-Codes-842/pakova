@@ -29,7 +29,18 @@ import {
   ExternalLink,
   DollarSign,
   TrendingUp,
+  LogOut,
+  Lock,
+  User,
 } from 'lucide-react';
+import {
+  getAdminSession,
+  logoutAdmin,
+  getStoredCredentials,
+  updateStoredCredentials,
+  AdminSession,
+} from '@/lib/auth';
+import { AdminLoginView } from '@/components/AdminLoginView';
 import {
   getStoredProducts,
   saveProduct,
@@ -71,6 +82,10 @@ import { Product, CarwashService, BarberService, BarberStaff } from '@/types';
 import { formatPrice } from '@/utils/whatsapp';
 
 export default function AdminDashboardPage() {
+  // Authentication State
+  const [session, setSession] = useState<AdminSession | null>(null);
+  const [checkingAuth, setCheckingAuth] = useState(true);
+
   // Navigation
   const [activeSection, setActiveSection] = useState<
     'resumen' | 'carwash' | 'tienda' | 'barber' | 'clientes' | 'ajustes'
@@ -102,6 +117,10 @@ export default function AdminDashboardPage() {
   const [settings, setSettings] = useState<BusinessSettings>(getBusinessSettings());
   const [clients, setClients] = useState<UnifiedClient[]>([]);
 
+  // Password & PIN change form state
+  const [newAdminPassword, setNewAdminPassword] = useState('');
+  const [newAdminPin, setNewAdminPin] = useState('');
+
   // Load all data
   const reloadData = () => {
     setProducts(getStoredProducts());
@@ -116,10 +135,20 @@ export default function AdminDashboardPage() {
   };
 
   useEffect(() => {
+    setSession(getAdminSession());
+    setCheckingAuth(false);
     reloadData();
+
     const handleStorageUpdate = () => reloadData();
+    const handleAuthChange = () => setSession(getAdminSession());
+
     window.addEventListener('pakova_storage_update', handleStorageUpdate);
-    return () => window.removeEventListener('pakova_storage_update', handleStorageUpdate);
+    window.addEventListener('pakova_auth_change', handleAuthChange);
+
+    return () => {
+      window.removeEventListener('pakova_storage_update', handleStorageUpdate);
+      window.removeEventListener('pakova_auth_change', handleAuthChange);
+    };
   }, []);
 
   // ===========================================================================
@@ -169,6 +198,19 @@ export default function AdminDashboardPage() {
     barberAppointments.filter((b) => b.status === 'pendiente').length +
     shopOrders.filter((s) => s.status === 'pendiente').length;
 
+  // Guard de autenticación
+  if (checkingAuth) {
+    return (
+      <div className="min-h-screen bg-[#08090B] flex items-center justify-center">
+        <div className="w-8 h-8 border-2 border-[#20BFFF] border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  if (!session) {
+    return <AdminLoginView onLoginSuccess={() => setSession(getAdminSession())} />;
+  }
+
   return (
     <div className="min-h-screen bg-[#08090B] text-[#F5F5F5] flex flex-col font-sans selection:bg-[#20BFFF] selection:text-black">
       
@@ -204,6 +246,11 @@ export default function AdminDashboardPage() {
           </div>
 
           <div className="flex items-center gap-3">
+            <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/[0.04] border border-white/10 text-xs text-gray-300">
+              <User className="w-3.5 h-3.5 text-[#20BFFF]" />
+              <span className="font-semibold text-white">{session.user.name}</span>
+            </div>
+
             <button
               onClick={() => {
                 reloadData();
@@ -214,15 +261,19 @@ export default function AdminDashboardPage() {
               <RefreshCw className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Actualizar</span>
             </button>
-            <a
-              href={`https://wa.me/${settings.whatsappNumber.replace(/[^\d]/g, '')}`}
-              target="_blank"
-              rel="noreferrer"
-              className="px-3 py-1.5 rounded-xl bg-[#25D366]/10 hover:bg-[#25D366]/20 border border-[#25D366]/30 text-xs text-[#25D366] font-bold flex items-center gap-1.5 transition-all"
+
+            <button
+              onClick={() => {
+                logoutAdmin();
+                setSession(null);
+                showToast('Sesión cerrada');
+              }}
+              className="px-3 py-1.5 rounded-xl bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-xs text-red-400 font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
+              title="Cerrar Sesión"
             >
-              <Phone className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">WhatsApp Negocio</span>
-            </a>
+              <LogOut className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Cerrar Sesión</span>
+            </button>
           </div>
         </div>
       </header>
@@ -1591,6 +1642,68 @@ export default function AdminDashboardPage() {
                   </button>
                 </div>
               </form>
+
+              {/* Password & PIN Change Security Card */}
+              <div className="p-6 rounded-2xl bg-[#111318] border border-white/[0.08] space-y-4 text-xs">
+                <div className="flex items-center gap-2">
+                  <Lock className="w-4 h-4 text-[#20BFFF]" />
+                  <h3 className="text-sm font-bold text-white uppercase tracking-wider">
+                    Seguridad: Cambiar Claves de Administrador
+                  </h3>
+                </div>
+                <p className="text-gray-400">
+                  Modificá tu contraseña o código PIN para acceder a este panel desde celular o computadora.
+                </p>
+
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (!newAdminPassword && !newAdminPin) {
+                      alert('Ingresa una nueva contraseña o un nuevo PIN.');
+                      return;
+                    }
+                    updateStoredCredentials(newAdminPassword || undefined, newAdminPin || undefined);
+                    setNewAdminPassword('');
+                    setNewAdminPin('');
+                    showToast('Claves de administrador actualizadas con éxito');
+                  }}
+                  className="space-y-3 pt-2"
+                >
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="font-semibold text-gray-300 block mb-1">
+                        Nueva Contraseña
+                      </label>
+                      <input
+                        type="password"
+                        placeholder="Dejar vacío para no cambiar"
+                        value={newAdminPassword}
+                        onChange={(e) => setNewAdminPassword(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl bg-black border border-white/10 text-white font-mono focus:outline-none focus:border-[#20BFFF]"
+                      />
+                    </div>
+                    <div>
+                      <label className="font-semibold text-gray-300 block mb-1">
+                        Nuevo Código PIN (ej: 2026)
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="Dejar vacío para no cambiar"
+                        value={newAdminPin}
+                        onChange={(e) => setNewAdminPin(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl bg-black border border-white/10 text-white font-mono focus:outline-none focus:border-[#20BFFF]"
+                      />
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    className="px-5 py-2.5 rounded-xl bg-white/[0.08] hover:bg-white/20 text-white font-bold uppercase transition-all"
+                  >
+                    Actualizar Claves
+                  </button>
+                </form>
+              </div>
             </div>
           )}
 

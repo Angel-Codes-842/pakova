@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Lock, ArrowRight, X, ShieldAlert, Sparkles } from 'lucide-react';
+import { getAdminSession, loginAdmin } from '@/lib/auth';
 
 export const SecretAdminTrigger: React.FC = () => {
   const router = useRouter();
@@ -16,12 +17,22 @@ export const SecretAdminTrigger: React.FC = () => {
       if ((e.ctrlKey && e.shiftKey && (e.key === 'A' || e.key === 'a')) ||
           (e.altKey && (e.key === 'P' || e.key === 'p'))) {
         e.preventDefault();
-        setIsOpen((prev) => !prev);
+        const session = getAdminSession();
+        if (session) {
+          router.push('/admin');
+        } else {
+          setIsOpen((prev) => !prev);
+        }
       }
     };
 
     const handleCustomTrigger = () => {
-      setIsOpen(true);
+      const session = getAdminSession();
+      if (session) {
+        router.push('/admin');
+      } else {
+        setIsOpen(true);
+      }
     };
 
     window.addEventListener('keydown', handleKeyDown);
@@ -31,12 +42,12 @@ export const SecretAdminTrigger: React.FC = () => {
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('pakova_secret_admin_trigger', handleCustomTrigger);
     };
-  }, []);
+  }, [router]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    // Default secret keys or empty access
-    if (pin === 'pakova' || pin === 'admin' || pin === '1234' || pin === '') {
+    const res = loginAdmin('admin@pakova.com', pin || '2026', true);
+    if (res.success) {
       setIsOpen(false);
       setPin('');
       router.push('/admin');
