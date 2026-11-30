@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React, { useState } from 'react';
 import { X, Car, Calendar as CalendarIcon, Clock, ShieldCheck, CheckCircle2, ChevronRight, Phone, Sparkles, Droplets } from 'lucide-react';
@@ -31,10 +31,10 @@ export const CarwashBookingModal: React.FC<CarwashBookingModalProps> = ({
 
   const dates = [
     { label: 'Hoy', value: 'Hoy, 27 Oct' },
-    { label: 'Mañana', value: 'Mañana, 28 Oct' },
+    { label: 'MaÃ±ana', value: 'MaÃ±ana, 28 Oct' },
     { label: 'Jueves', value: 'Jueves, 29 Oct' },
     { label: 'Viernes', value: 'Viernes, 30 Oct' },
-    { label: 'Sábado', value: 'Sábado, 31 Oct' },
+    { label: 'SÃ¡bado', value: 'SÃ¡bado, 31 Oct' },
   ];
 
   const times = ['09:00', '10:30', '12:00', '14:30', '16:00', '17:30', '19:00'];
@@ -80,7 +80,7 @@ export const CarwashBookingModal: React.FC<CarwashBookingModalProps> = ({
         <div className="px-6 py-4 border-b border-white/10 flex items-center justify-between bg-black/40">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center text-cyan-400">
-              <Car className="w-4 h-4" />
+              <Car className="icon-sm" />
             </div>
             <div>
               <h3 className="text-base font-bold text-white">Pakova Car Wash</h3>
@@ -91,7 +91,7 @@ export const CarwashBookingModal: React.FC<CarwashBookingModalProps> = ({
             onClick={handleReset}
             className="p-1.5 text-gray-400 hover:text-white rounded-lg hover:bg-white/5 transition-colors"
           >
-            <X className="w-5 h-5" />
+            <X className="icon-md" />
           </button>
         </div>
 
@@ -101,16 +101,16 @@ export const CarwashBookingModal: React.FC<CarwashBookingModalProps> = ({
             /* Confirmation View */
             <div className="flex flex-col items-center text-center py-6">
               <div className="w-16 h-16 rounded-full bg-cyan-500/20 border border-cyan-500/40 flex items-center justify-center text-cyan-400 mb-4 animate-bounce">
-                <CheckCircle2 className="w-8 h-8" />
+                <CheckCircle2 className="icon-lg" />
               </div>
-              <h4 className="text-2xl font-bold text-white mb-2">¡Lavado Reservado con Éxito!</h4>
+              <h4 className="text-2xl font-bold text-white mb-2">Â¡Lavado Reservado con Ã‰xito!</h4>
               <p className="text-sm text-gray-400 max-w-md mb-6">
-                Tu turno en <strong className="text-white">Pakova Car Wash</strong> está asegurado. Dejá tu auto en manos de verdaderos expertos.
+                Tu turno en <strong className="text-white">Pakova Car Wash</strong> estÃ¡ asegurado. DejÃ¡ tu auto en manos de verdaderos expertos.
               </p>
 
               <div className="w-full max-w-md p-4 rounded-2xl bg-black/40 border border-white/10 text-left space-y-2 text-xs mb-6">
                 <div className="flex justify-between py-1 border-b border-white/5">
-                  <span className="text-gray-400">Código de Reserva:</span>
+                  <span className="text-gray-400">CÃ³digo de Reserva:</span>
                   <span className="font-mono font-bold text-cyan-400">{confirmedBooking.id}</span>
                 </div>
                 <div className="flex justify-between py-1 border-b border-white/5">
@@ -119,7 +119,7 @@ export const CarwashBookingModal: React.FC<CarwashBookingModalProps> = ({
                 </div>
                 {confirmedBooking.vehicleDetails?.model && (
                   <div className="flex justify-between py-1 border-b border-white/5">
-                    <span className="text-gray-400">Vehículo:</span>
+                    <span className="text-gray-400">VehÃ­culo:</span>
                     <span className="font-semibold text-white">
                       {confirmedBooking.vehicleDetails.model} ({confirmedBooking.vehicleDetails.plate})
                     </span>
@@ -142,7 +142,7 @@ export const CarwashBookingModal: React.FC<CarwashBookingModalProps> = ({
                   rel="noreferrer"
                   className="flex-1 py-3 px-4 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-semibold text-xs flex items-center justify-center gap-2 transition-all shadow-lg shadow-cyan-900/30"
                 >
-                  <Phone className="w-4 h-4" />
+                  <Phone className="icon-sm" />
                   <span>Enviar por WhatsApp</span>
                 </a>
                 <button
@@ -161,7 +161,7 @@ export const CarwashBookingModal: React.FC<CarwashBookingModalProps> = ({
                   onClick={() => setStep(1)}
                   className={`font-semibold ${step >= 1 ? 'text-cyan-400' : 'text-gray-500'}`}
                 >
-                  1. Vehículo
+                  1. VehÃ­culo
                 </button>
                 <ChevronRight className="w-3.5 h-3.5 text-gray-600" />
                 <button
@@ -189,7 +189,7 @@ export const CarwashBookingModal: React.FC<CarwashBookingModalProps> = ({
               {/* Step 1: Select Vehicle Type */}
               {step === 1 && (
                 <div className="space-y-4">
-                  <h4 className="text-sm font-semibold text-gray-200">¿Qué tipo de vehículo vas a ingresar?</h4>
+                  <h4 className="text-sm font-semibold text-gray-200">Â¿QuÃ© tipo de vehÃ­culo vas a ingresar?</h4>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     {VEHICLE_TYPES.map((v) => (
                       <div
@@ -202,16 +202,16 @@ export const CarwashBookingModal: React.FC<CarwashBookingModalProps> = ({
                         }`}
                       >
                         <div className="w-12 h-12 rounded-xl bg-cyan-950/60 border border-cyan-500/30 flex items-center justify-center text-cyan-400 shrink-0">
-                          <Car className="w-6 h-6" />
+                          <Car className="icon-md" />
                         </div>
                         <div>
                           <h5 className="font-bold text-sm text-white">{v.name}</h5>
                           <p className="text-[11px] text-gray-400">
                             {v.surchargeMultiplier === 1
-                              ? 'Tarifa Estándar'
+                              ? 'Tarifa EstÃ¡ndar'
                               : v.surchargeMultiplier > 1
-                              ? `+${Math.round((v.surchargeMultiplier - 1) * 100)}% por tamaño`
-                              : '-30% por tamaño reducido'}
+                              ? `+${Math.round((v.surchargeMultiplier - 1) * 100)}% por tamaÃ±o`
+                              : '-30% por tamaÃ±o reducido'}
                           </p>
                         </div>
                       </div>
@@ -256,7 +256,7 @@ export const CarwashBookingModal: React.FC<CarwashBookingModalProps> = ({
                             <div className="flex flex-wrap gap-1.5 mt-2">
                               {srv.features.map((feat, i) => (
                                 <span key={i} className="text-[10px] bg-white/5 text-gray-300 px-2 py-0.5 rounded-md">
-                                  ✓ {feat}
+                                  âœ“ {feat}
                                 </span>
                               ))}
                             </div>
@@ -276,7 +276,7 @@ export const CarwashBookingModal: React.FC<CarwashBookingModalProps> = ({
                       onClick={() => setStep(1)}
                       className="px-4 py-2 text-xs text-gray-400 hover:text-white"
                     >
-                      Atrás
+                      AtrÃ¡s
                     </button>
                     <button
                       onClick={() => setStep(3)}
@@ -292,7 +292,7 @@ export const CarwashBookingModal: React.FC<CarwashBookingModalProps> = ({
               {step === 3 && (
                 <div className="space-y-4">
                   <div>
-                    <h4 className="text-sm font-semibold text-gray-200 mb-2.5">1. Selecciona el Día de Lavado:</h4>
+                    <h4 className="text-sm font-semibold text-gray-200 mb-2.5">1. Selecciona el DÃ­a de Lavado:</h4>
                     <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                       {dates.map((d) => (
                         <button
@@ -312,7 +312,7 @@ export const CarwashBookingModal: React.FC<CarwashBookingModalProps> = ({
                   </div>
 
                   <div>
-                    <h4 className="text-sm font-semibold text-gray-200 mb-2.5">2. Selecciona la Bahía / Horario:</h4>
+                    <h4 className="text-sm font-semibold text-gray-200 mb-2.5">2. Selecciona la BahÃ­a / Horario:</h4>
                     <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
                       {times.map((t) => (
                         <button
@@ -336,13 +336,13 @@ export const CarwashBookingModal: React.FC<CarwashBookingModalProps> = ({
                       onClick={() => setStep(2)}
                       className="px-4 py-2 text-xs text-gray-400 hover:text-white"
                     >
-                      Atrás
+                      AtrÃ¡s
                     </button>
                     <button
                       onClick={() => setStep(4)}
                       className="px-6 py-2.5 rounded-xl bg-cyan-400 text-black font-bold text-xs uppercase tracking-wider hover:bg-cyan-300 transition-all shadow-md shadow-cyan-500/20"
                     >
-                      Continuar a Datos del Vehículo
+                      Continuar a Datos del VehÃ­culo
                     </button>
                   </div>
                 </div>
@@ -357,7 +357,7 @@ export const CarwashBookingModal: React.FC<CarwashBookingModalProps> = ({
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs font-semibold text-gray-300 mb-1">Marca y Modelo del Vehículo *</label>
+                      <label className="block text-xs font-semibold text-gray-300 mb-1">Marca y Modelo del VehÃ­culo *</label>
                       <input
                         type="text"
                         required
@@ -368,7 +368,7 @@ export const CarwashBookingModal: React.FC<CarwashBookingModalProps> = ({
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-gray-300 mb-1">Patente / Matrícula *</label>
+                      <label className="block text-xs font-semibold text-gray-300 mb-1">Patente / MatrÃ­cula *</label>
                       <input
                         type="text"
                         required
@@ -386,14 +386,14 @@ export const CarwashBookingModal: React.FC<CarwashBookingModalProps> = ({
                       <input
                         type="text"
                         required
-                        placeholder="Ej: Juan Pérez"
+                        placeholder="Ej: Juan PÃ©rez"
                         value={clientName}
                         onChange={(e) => setClientName(e.target.value)}
                         className="w-full px-4 py-2.5 rounded-xl bg-black/50 border border-white/15 text-white text-sm focus:outline-none focus:border-cyan-400"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-gray-300 mb-1">Teléfono / WhatsApp *</label>
+                      <label className="block text-xs font-semibold text-gray-300 mb-1">TelÃ©fono / WhatsApp *</label>
                       <input
                         type="tel"
                         required
@@ -411,7 +411,7 @@ export const CarwashBookingModal: React.FC<CarwashBookingModalProps> = ({
                       onClick={() => setStep(3)}
                       className="px-4 py-2 text-xs text-gray-400 hover:text-white"
                     >
-                      Atrás
+                      AtrÃ¡s
                     </button>
                     <button
                       type="submit"
@@ -429,3 +429,4 @@ export const CarwashBookingModal: React.FC<CarwashBookingModalProps> = ({
     </div>
   );
 };
+

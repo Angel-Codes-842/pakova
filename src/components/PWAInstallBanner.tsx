@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React, { useEffect, useState } from 'react';
 import { Download, X, Smartphone } from 'lucide-react';
@@ -45,12 +45,12 @@ export const PWAInstallBanner: React.FC = () => {
     <div className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-6 sm:max-w-md z-40">
       <div className="p-3.5 rounded-xl bg-[#0e1218] border border-white/10 shadow-2xl flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center text-gray-300 shrink-0">
-            <Smartphone className="w-4 h-4" />
+          <div className="icon-lg rounded-lg bg-white/5 border border-white/10 flex items-center justify-center text-gray-300 shrink-0">
+            <Smartphone className="icon-sm" />
           </div>
           <div>
             <h5 className="font-bold text-xs text-white">Instalar Pakova App</h5>
-            <p className="text-[11px] text-gray-400">Acceso rápido a turnos y servicios</p>
+            <p className="text-[11px] text-gray-400">Acceso rÃ¡pido a turnos y servicios</p>
           </div>
         </div>
 
@@ -69,10 +69,11 @@ export const PWAInstallBanner: React.FC = () => {
             }}
             className="p-1.5 text-gray-400 hover:text-white rounded-lg hover:bg-white/5"
           >
-            <X className="w-4 h-4" />
+            <X className="icon-sm" />
           </button>
         </div>
       </div>
     </div>
   );
 };
+

@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React, { useState } from 'react';
 import { X, ShoppingBag, Plus, Check, Star, Filter } from 'lucide-react';
@@ -26,7 +26,7 @@ export const ShopCatalogModal: React.FC<ShopCatalogModalProps> = ({
   if (!isOpen) return null;
 
   const categories = [
-    { id: 'todos', label: 'Todo el Catálogo' },
+    { id: 'todos', label: 'Todo el CatÃ¡logo' },
     { id: 'perfumes', label: 'Perfumes Originales' },
     { id: 'ropa', label: 'Ropa & Streetwear' },
     { id: 'accesorios', label: 'Accesorios & Billeteras' },
@@ -53,7 +53,7 @@ export const ShopCatalogModal: React.FC<ShopCatalogModalProps> = ({
         <div className="px-6 py-4 border-b border-white/10 flex items-center justify-between bg-black/40">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center text-rose-400">
-              <ShoppingBag className="w-4 h-4" />
+              <ShoppingBag className="icon-sm" />
             </div>
             <div>
               <div className="flex items-center gap-2">
@@ -63,7 +63,7 @@ export const ShopCatalogModal: React.FC<ShopCatalogModalProps> = ({
                 </span>
               </div>
               <p className="text-xs text-gray-400">
-                Perfumes de diseñador, indumentaria, accesorios y cuidado premium
+                Perfumes de diseÃ±ador, indumentaria, accesorios y cuidado premium
               </p>
             </div>
           </div>
@@ -81,7 +81,7 @@ export const ShopCatalogModal: React.FC<ShopCatalogModalProps> = ({
               onClick={onClose}
               className="p-1.5 text-gray-400 hover:text-white rounded-lg hover:bg-white/5 transition-colors"
             >
-              <X className="w-5 h-5" />
+              <X className="icon-md" />
             </button>
           </div>
         </div>
@@ -180,12 +180,12 @@ export const ShopCatalogModal: React.FC<ShopCatalogModalProps> = ({
 
         {/* Footer Note */}
         <div className="px-6 py-3 border-t border-white/10 bg-black/40 flex items-center justify-between text-xs text-gray-400">
-          <span>📦 Retiro inmediato en el local mientras te atienden en la barbería o carwash.</span>
+          <span>ðŸ“¦ Retiro inmediato en el local mientras te atienden en la barberÃ­a o carwash.</span>
           <button
             onClick={onOpenCart}
             className="text-rose-400 hover:underline font-semibold"
           >
-            Ir al Carrito →
+            Ir al Carrito â†’
           </button>
         </div>
 
@@ -193,3 +193,4 @@ export const ShopCatalogModal: React.FC<ShopCatalogModalProps> = ({
     </div>
   );
 };
+

@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React, { useState } from 'react';
 import { Menu, X, Instagram } from 'lucide-react';
@@ -99,7 +99,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           <div className="relative group py-1">
             <button className="hover:text-white transition-colors flex items-center gap-1.5 focus:outline-none">
               <span>Servicios</span>
-              <span className="text-[10px] opacity-60">▾</span>
+              <span className="text-[10px] opacity-60">â–¾</span>
             </button>
             <div className="absolute left-1/2 -translate-x-1/2 mt-2 w-52 rounded-xl bg-[#111318] border border-white/10 p-2 shadow-2xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 z-50">
               <a
@@ -156,7 +156,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               className="text-gray-400 hover:text-white transition-colors"
               title="Instagram @pakova_barber"
             >
-              <Instagram className="w-4 h-4" />
+              <Instagram className="icon-sm" />
             </a>
             <a
               href="https://www.tiktok.com/@pakova.car.wash"
@@ -165,7 +165,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               className="text-gray-400 hover:text-white transition-colors font-mono font-bold text-xs"
               title="TikTok @pakova.car.wash"
             >
-              ♪
+              â™ª
             </a>
             <a
               href="https://www.instagram.com/telephone_.shop/"
@@ -174,7 +174,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               className="text-gray-400 hover:text-white transition-colors"
               title="Instagram @telephone_.shop"
             >
-              <Instagram className="w-4 h-4" />
+              <Instagram className="icon-sm" />
             </a>
           </div>
 
@@ -195,7 +195,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 className="relative p-1.5 rounded text-gray-300 hover:text-white hover:bg-white/5 border border-white/10 transition-colors"
                 title="Carrito"
               >
-                <span className="text-xs">🛒</span>
+                <span className="text-xs">ðŸ›’</span>
                 {cartCount > 0 && (
                   <span className="absolute -top-1 -right-1 w-3.5 h-3.5 bg-white text-black text-[9px] font-bold rounded-full flex items-center justify-center">
                     {cartCount}
@@ -208,9 +208,10 @@ export const Navbar: React.FC<NavbarProps> = ({
           {/* Mobile menu toggle */}
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="p-1 md:hidden text-gray-300 hover:text-white"
+            className="p-2 md:hidden text-gray-300 hover:text-white min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg hover:bg-white/5 active:scale-95 transition-all"
+            aria-label="MenÃº principal"
           >
-            {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            {mobileMenuOpen ? <X className="icon-md" /> : <Menu className="icon-md" />}
           </button>
         </div>
 
@@ -218,67 +219,119 @@ export const Navbar: React.FC<NavbarProps> = ({
 
       {/* Mobile Menu Dropdown */}
       {mobileMenuOpen && (
-        <div className="md:hidden pt-4 pb-3 border-t border-white/10 mt-3 flex flex-col gap-2.5 text-xs">
-          <button
-            onClick={() => {
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-              setMobileMenuOpen(false);
-            }}
-            className="text-left px-3 py-2 rounded-lg text-white font-medium hover:bg-white/5"
-          >
-            Inicio
-          </button>
-          <div className="pl-3 border-l border-white/10 space-y-1 my-1">
-            <span className="text-[10px] uppercase font-bold tracking-wider text-gray-500 block px-2">Negocios:</span>
+        <div className="md:hidden pt-4 pb-4 border-t border-white/10 mt-3 flex flex-col gap-3 text-xs animate-in fade-in slide-in-from-top-2 duration-200">
+          <div className="grid grid-cols-1 gap-1.5">
+            <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 px-1 mb-1">
+              Nuestros 3 Negocios:
+            </span>
             <a
               href="/carwash"
-              className="w-full text-left px-2 py-1.5 text-gray-300 hover:text-[#20BFFF] hover:bg-white/5 rounded block"
+              onClick={() => setMobileMenuOpen(false)}
+              className="flex items-center justify-between p-3 rounded-xl bg-[#11161f] border border-[#20BFFF]/20 text-white font-medium active:scale-[0.98] transition-all"
             >
-              Pakova Car Wash
+              <div className="flex items-center gap-2.5">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#20BFFF]"></span>
+                <span className="font-bold text-sm">Pakova Car Wash</span>
+              </div>
+              <span className="text-[11px] text-[#20BFFF] font-semibold">Turnos â†—</span>
             </a>
+
             <a
               href="/tienda"
-              className="w-full text-left px-2 py-1.5 text-gray-300 hover:text-[#E32636] hover:bg-white/5 rounded block"
+              onClick={() => setMobileMenuOpen(false)}
+              className="flex items-center justify-between p-3 rounded-xl bg-[#1c1214] border border-[#E32636]/20 text-white font-medium active:scale-[0.98] transition-all"
             >
-              Telephone Shop
+              <div className="flex items-center gap-2.5">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#E32636]"></span>
+                <span className="font-bold text-sm">Telephone Shop</span>
+              </div>
+              <span className="text-[11px] text-[#E32636] font-semibold">Decants & Ropa â†—</span>
             </a>
+
             <a
               href="/barberia"
-              className="w-full text-left px-2 py-1.5 text-gray-300 hover:text-[#F5C542] hover:bg-white/5 rounded block"
+              onClick={() => setMobileMenuOpen(false)}
+              className="flex items-center justify-between p-3 rounded-xl bg-[#1c1912] border border-[#F5C542]/20 text-white font-medium active:scale-[0.98] transition-all"
             >
-              Pakova Barber
+              <div className="flex items-center gap-2.5">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#F5C542]"></span>
+                <span className="font-bold text-sm">Pakova Barber</span>
+              </div>
+              <span className="text-[11px] text-[#F5C542] font-semibold">Cortes & Spa â†—</span>
             </a>
           </div>
-          <button
-            onClick={() => {
-              onOpenAbout();
-              setMobileMenuOpen(false);
-            }}
-            className="text-left px-3 py-2 rounded-lg text-gray-300 hover:text-white hover:bg-white/5"
-          >
-            Sobre nosotros
-          </button>
-          <button
-            onClick={() => {
-              onOpenContact();
-              setMobileMenuOpen(false);
-            }}
-            className="text-left px-3 py-2 rounded-lg text-gray-300 hover:text-white hover:bg-white/5"
-          >
-            Contacto
-          </button>
 
-          <div className="pt-2 border-t border-white/[0.06] flex items-center justify-between text-[10px] text-gray-500 px-2 select-none">
-            <span>Pilar, Ñeembucú · Paraguay</span>
+          <div className="grid grid-cols-2 gap-2 pt-2 border-t border-white/[0.08]">
+            <button
+              onClick={() => {
+                onOpenAbout();
+                setMobileMenuOpen(false);
+              }}
+              className="p-3 text-center rounded-xl bg-[#111318] border border-white/10 text-gray-300 font-semibold active:bg-white/10"
+            >
+              Sobre nosotros
+            </button>
+            <button
+              onClick={() => {
+                onOpenContact();
+                setMobileMenuOpen(false);
+              }}
+              className="p-3 text-center rounded-xl bg-[#111318] border border-white/10 text-gray-300 font-semibold active:bg-white/10"
+            >
+              Contacto
+            </button>
+          </div>
+
+          {/* Social Links on Mobile */}
+          <div className="pt-2 border-t border-white/[0.08] flex items-center justify-between text-xs text-gray-400">
+            <span className="text-[10px] uppercase font-bold text-gray-500">Redes:</span>
+            <div className="flex items-center gap-3">
+              <a
+                href="https://www.tiktok.com/@pakova.car.wash"
+                target="_blank"
+                rel="noreferrer"
+                className="p-2 rounded-lg bg-white/5 hover:text-white flex items-center gap-1 text-[11px]"
+              >
+                <span className="font-mono font-bold">â™ª</span> TikTok
+              </a>
+              <a
+                href="https://www.instagram.com/telephone_.shop/"
+                target="_blank"
+                rel="noreferrer"
+                className="p-2 rounded-lg bg-white/5 hover:text-white flex items-center gap-1 text-[11px]"
+              >
+                <Instagram className="icon-sm text-[#E32636]" /> Tienda
+              </a>
+              <a
+                href="https://www.instagram.com/pakova_barber/"
+                target="_blank"
+                rel="noreferrer"
+                className="p-2 rounded-lg bg-white/5 hover:text-white flex items-center gap-1 text-[11px]"
+              >
+                <Instagram className="icon-sm text-[#F5C542]" /> Barber
+              </a>
+            </div>
+          </div>
+
+          <div className="pt-2 border-t border-white/[0.06] flex items-center justify-between text-[11px] text-gray-500 px-1 select-none">
+            <a
+              href="https://maps.google.com/?q=Conce+Coiffure+Pilar+Paraguay"
+              target="_blank"
+              rel="noreferrer"
+              className="hover:text-[#20BFFF] transition-colors flex items-center gap-1"
+            >
+              <span>ðŸ“ Pilar, Ã‘eembucÃº Â· Conce Coiffure</span>
+              <span className="text-[10px]">â†—</span>
+            </a>
             <span
               onClick={() => {
                 setMobileMenuOpen(false);
                 triggerAdminBackdoor();
               }}
-              className="w-4 h-4 rounded-full bg-white/[0.03] active:bg-[#20BFFF]/30 inline-flex items-center justify-center cursor-default"
+              className="icon-md rounded-full bg-white/[0.03] active:bg-[#20BFFF]/30 inline-flex items-center justify-center cursor-default text-gray-600"
               title=""
             >
-              ·
+              Â·
             </span>
           </div>
         </div>
@@ -286,3 +339,4 @@ export const Navbar: React.FC<NavbarProps> = ({
     </header>
   );
 };
+

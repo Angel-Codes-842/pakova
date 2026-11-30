@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React, { useState } from 'react';
 import { X, Trash2, ShoppingBag, Plus, Minus, ArrowRight, CheckCircle2, Phone } from 'lucide-react';
@@ -52,7 +52,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
           <div className="px-6 py-5 border-b border-white/10 flex items-center justify-between bg-black/30">
             <div className="flex items-center gap-3">
               <div className="w-9 h-9 rounded-xl bg-rose-500/20 border border-rose-500/30 flex items-center justify-center text-rose-400">
-                <ShoppingBag className="w-5 h-5" />
+                <ShoppingBag className="icon-md" />
               </div>
               <h3 className="font-bold text-base text-white">Carrito de Compras</h3>
             </div>
@@ -60,7 +60,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
               onClick={onClose}
               className="p-2 text-gray-400 hover:text-white rounded-xl hover:bg-white/5 transition-colors"
             >
-              <X className="w-5 h-5" />
+              <X className="icon-md" />
             </button>
           </div>
 
@@ -69,11 +69,11 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
             {isOrdered ? (
               <div className="text-center py-10">
                 <div className="w-16 h-16 rounded-full bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400 mx-auto mb-4 animate-bounce">
-                  <CheckCircle2 className="w-8 h-8" />
+                  <CheckCircle2 className="icon-lg" />
                 </div>
-                <h4 className="text-xl font-bold text-white mb-2">¡Pedido Realizado!</h4>
+                <h4 className="text-xl font-bold text-white mb-2">Â¡Pedido Realizado!</h4>
                 <p className="text-xs text-gray-400 mb-6">
-                  Hemos preparado tu pedido. Puedes retirarlo en el mostrador de Pakova o te lo enviamos según lo solicitado.
+                  Hemos preparado tu pedido. Puedes retirarlo en el mostrador de Pakova o te lo enviamos segÃºn lo solicitado.
                 </p>
                 <div className="p-4 rounded-xl bg-black/40 border border-white/10 text-left text-xs space-y-2 mb-6">
                   <div className="flex justify-between">
@@ -83,7 +83,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   <div className="flex justify-between">
                     <span className="text-gray-400">Modalidad:</span>
                     <span className="text-rose-300 font-semibold">
-                      {deliveryType === 'local' ? 'Retiro en Pakova' : 'Envío a domicilio'}
+                      {deliveryType === 'local' ? 'Retiro en Pakova' : 'EnvÃ­o a domicilio'}
                     </span>
                   </div>
                   <div className="flex justify-between pt-2 border-t border-white/5">
@@ -99,7 +99,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     rel="noreferrer"
                     className="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs flex items-center justify-center gap-2 transition-all shadow-lg"
                   >
-                    <Phone className="w-4 h-4" />
+                    <Phone className="icon-sm" />
                     <span>Confirmar por WhatsApp</span>
                   </a>
                   <button
@@ -113,15 +113,15 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
             ) : items.length === 0 ? (
               <div className="text-center py-16 flex flex-col items-center">
                 <ShoppingBag className="w-16 h-16 text-gray-600 mb-4 stroke-[1.2]" />
-                <h4 className="text-base font-semibold text-white mb-1">Tu carrito está vacío</h4>
+                <h4 className="text-base font-semibold text-white mb-1">Tu carrito estÃ¡ vacÃ­o</h4>
                 <p className="text-xs text-gray-400 max-w-xs mb-6">
-                  Explorá nuestro catálogo de perfumes importados, prendas de diseño y productos para el cuidado de tu vehículo y estilo.
+                  ExplorÃ¡ nuestro catÃ¡logo de perfumes importados, prendas de diseÃ±o y productos para el cuidado de tu vehÃ­culo y estilo.
                 </p>
                 <button
                   onClick={onClose}
                   className="px-6 py-2.5 rounded-xl bg-rose-500 text-white font-bold text-xs uppercase tracking-wider hover:bg-rose-600 transition-all shadow-md shadow-rose-500/20"
                 >
-                  Ver Catálogo
+                  Ver CatÃ¡logo
                 </button>
               </div>
             ) : (
@@ -151,14 +151,14 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                             onClick={() => onUpdateQuantity(item.product.id, item.quantity - 1)}
                             className="p-1 rounded-md bg-white/5 hover:bg-white/10 text-gray-300"
                           >
-                            <Minus className="w-3 h-3" />
+                            <Minus className="icon-sm" />
                           </button>
                           <span className="text-xs font-bold px-2">{item.quantity}</span>
                           <button
                             onClick={() => onUpdateQuantity(item.product.id, item.quantity + 1)}
                             className="p-1 rounded-md bg-white/5 hover:bg-white/10 text-gray-300"
                           >
-                            <Plus className="w-3 h-3" />
+                            <Plus className="icon-sm" />
                           </button>
                         </div>
                       </div>
@@ -171,7 +171,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                           onClick={() => onUpdateQuantity(item.product.id, 0)}
                           className="p-1.5 text-gray-500 hover:text-rose-400 transition-colors mt-2"
                         >
-                          <Trash2 className="w-4 h-4" />
+                          <Trash2 className="icon-sm" />
                         </button>
                       </div>
                     </div>
@@ -205,7 +205,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                           : 'bg-white/[0.02] border-white/10 text-gray-400'
                       }`}
                     >
-                      <div className="font-bold">Envío Moto / Correo</div>
+                      <div className="font-bold">EnvÃ­o Moto / Correo</div>
                       <div className="text-[10px] text-gray-400 mt-0.5">+$3.500</div>
                     </button>
                   </div>
@@ -223,7 +223,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-gray-300 mb-1">Teléfono WhatsApp *</label>
+                    <label className="block text-xs font-semibold text-gray-300 mb-1">TelÃ©fono WhatsApp *</label>
                     <input
                       type="tel"
                       required
@@ -236,11 +236,11 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
                   {deliveryType === 'envio' && (
                     <div>
-                      <label className="block text-xs font-semibold text-gray-300 mb-1">Dirección de Entrega *</label>
+                      <label className="block text-xs font-semibold text-gray-300 mb-1">DirecciÃ³n de Entrega *</label>
                       <input
                         type="text"
                         required
-                        placeholder="Calle, Número, Piso/Depto, Localidad"
+                        placeholder="Calle, NÃºmero, Piso/Depto, Localidad"
                         value={address}
                         onChange={(e) => setAddress(e.target.value)}
                         className="w-full px-3 py-2 rounded-xl bg-black/50 border border-white/15 text-white text-xs focus:outline-none focus:border-rose-400"
@@ -255,7 +255,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     </div>
                     {deliveryType === 'envio' && (
                       <div className="flex justify-between text-gray-400">
-                        <span>Costo de Envío</span>
+                        <span>Costo de EnvÃ­o</span>
                         <span>${deliveryCost.toLocaleString('es-AR')}</span>
                       </div>
                     )}
@@ -270,7 +270,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     className="w-full py-3.5 rounded-xl bg-gradient-to-r from-rose-500 to-rose-600 text-white font-bold text-xs uppercase tracking-wider hover:brightness-110 transition-all shadow-lg shadow-rose-600/30 flex items-center justify-center gap-2"
                   >
                     <span>Finalizar Pedido</span>
-                    <ArrowRight className="w-4 h-4" />
+                    <ArrowRight className="icon-sm" />
                   </button>
                 </form>
               </div>
@@ -282,3 +282,4 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
     </div>
   );
 };
+

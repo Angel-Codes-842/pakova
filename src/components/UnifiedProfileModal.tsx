@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React, { useState } from 'react';
 import { X, Calendar, Car, Scissors, ShoppingBag, Clock, CheckCircle2, AlertCircle } from 'lucide-react';
@@ -36,7 +36,7 @@ export const UnifiedProfileModal: React.FC<UnifiedProfileModalProps> = ({
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-500 via-rose-500 to-amber-500 p-[1.5px]">
               <div className="w-full h-full bg-[#0b0f14] rounded-[10px] flex items-center justify-center text-white">
-                <Calendar className="w-5 h-5 text-gray-200" />
+                <Calendar className="icon-md text-gray-200" />
               </div>
             </div>
             <div>
@@ -48,7 +48,7 @@ export const UnifiedProfileModal: React.FC<UnifiedProfileModalProps> = ({
             onClick={onClose}
             className="p-2 text-gray-400 hover:text-white rounded-xl hover:bg-white/5 transition-colors"
           >
-            <X className="w-5 h-5" />
+            <X className="icon-md" />
           </button>
         </div>
 
@@ -73,7 +73,7 @@ export const UnifiedProfileModal: React.FC<UnifiedProfileModalProps> = ({
             }`}
           >
             <Scissors className="w-3.5 h-3.5 text-amber-400" />
-            <span>Barbería</span>
+            <span>BarberÃ­a</span>
           </button>
           <button
             onClick={() => setActiveTab('carwash')}
@@ -95,7 +95,7 @@ export const UnifiedProfileModal: React.FC<UnifiedProfileModalProps> = ({
               <Calendar className="w-14 h-14 text-gray-600 mb-3" />
               <h4 className="text-sm font-semibold text-white mb-1">No tienes turnos agendados por el momento</h4>
               <p className="text-xs text-gray-400 max-w-sm mb-6">
-                Puedes reservar un lavado para tu auto o agendar un corte en la barbería con un solo clic.
+                Puedes reservar un lavado para tu auto o agendar un corte en la barberÃ­a con un solo clic.
               </p>
               <div className="flex gap-3">
                 <button
@@ -105,7 +105,7 @@ export const UnifiedProfileModal: React.FC<UnifiedProfileModalProps> = ({
                   }}
                   className="px-4 py-2 rounded-xl bg-amber-400/20 border border-amber-400/40 text-amber-300 text-xs font-bold hover:bg-amber-400 hover:text-black transition-all"
                 >
-                  Agendar Barbería
+                  Agendar BarberÃ­a
                 </button>
                 <button
                   onClick={() => {
@@ -140,7 +140,7 @@ export const UnifiedProfileModal: React.FC<UnifiedProfileModalProps> = ({
                               : 'bg-cyan-500/20 text-cyan-400 border border-cyan-500/40'
                           }`}
                         >
-                          {isBarber ? <Scissors className="w-5 h-5 -rotate-45" /> : <Car className="w-5 h-5" />}
+                          {isBarber ? <Scissors className="icon-md -rotate-45" /> : <Car className="icon-md" />}
                         </div>
                         <div>
                           <div className="flex items-center gap-2">
@@ -152,7 +152,7 @@ export const UnifiedProfileModal: React.FC<UnifiedProfileModalProps> = ({
                                 isBarber ? 'bg-amber-500/20 text-amber-300' : 'bg-cyan-500/20 text-cyan-300'
                               }`}
                             >
-                              {isBarber ? 'Barbería' : 'Car Wash'}
+                              {isBarber ? 'BarberÃ­a' : 'Car Wash'}
                             </span>
                           </div>
                           <h4 className="font-bold text-sm text-white mt-1">{b.serviceName}</h4>
@@ -161,7 +161,7 @@ export const UnifiedProfileModal: React.FC<UnifiedProfileModalProps> = ({
                           )}
                           {b.vehicleDetails?.model && (
                             <p className="text-xs text-gray-400 mt-0.5">
-                              Vehículo: {b.vehicleDetails.model} ({b.vehicleDetails.plate})
+                              VehÃ­culo: {b.vehicleDetails.model} ({b.vehicleDetails.plate})
                             </p>
                           )}
                         </div>
@@ -172,7 +172,7 @@ export const UnifiedProfileModal: React.FC<UnifiedProfileModalProps> = ({
                           ${b.price.toLocaleString('es-AR')}
                         </span>
                         <span className="inline-flex items-center gap-1 text-[10px] text-emerald-400 mt-1 font-semibold">
-                          <CheckCircle2 className="w-3 h-3" /> Confirmado
+                          <CheckCircle2 className="icon-sm" /> Confirmado
                         </span>
                       </div>
                     </div>
@@ -193,7 +193,7 @@ export const UnifiedProfileModal: React.FC<UnifiedProfileModalProps> = ({
 
         {/* Footer */}
         <div className="px-6 py-3 border-t border-white/10 bg-black/40 flex justify-between items-center text-xs text-gray-400">
-          <span>¿Necesitas reprogramar? Comunícate por WhatsApp con tu código de turno.</span>
+          <span>Â¿Necesitas reprogramar? ComunÃ­cate por WhatsApp con tu cÃ³digo de turno.</span>
           <button
             onClick={onClose}
             className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white font-semibold transition-all"
@@ -206,3 +206,4 @@ export const UnifiedProfileModal: React.FC<UnifiedProfileModalProps> = ({
     </div>
   );
 };
+

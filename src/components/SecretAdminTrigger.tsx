@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
@@ -68,19 +68,19 @@ export const SecretAdminTrigger: React.FC = () => {
           }}
           className="absolute top-4 right-4 text-gray-500 hover:text-white transition-colors"
         >
-          <X className="w-4 h-4" />
+          <X className="icon-sm" />
         </button>
 
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center text-white">
-            <Lock className="w-5 h-5 text-[#20BFFF]" />
+            <Lock className="icon-md text-[#20BFFF]" />
           </div>
           <div>
             <h3 className="text-sm font-bold text-white uppercase tracking-wider">
               Acceso Back-Office
             </h3>
             <p className="text-[11px] text-gray-400">
-              Panel de Administración Secreto
+              Panel de AdministraciÃ³n Secreto
             </p>
           </div>
         </div>
@@ -88,13 +88,13 @@ export const SecretAdminTrigger: React.FC = () => {
         <form onSubmit={handleSubmit} className="space-y-3 pt-2">
           <div>
             <label className="text-[11px] font-semibold text-gray-400 block mb-1">
-              Código de Acceso / PIN (o presiona Ingresar)
+              CÃ³digo de Acceso / PIN (o presiona Ingresar)
             </label>
             <input
               type="password"
               autoFocus
               value={pin}
-              placeholder="••••"
+              placeholder="â€¢â€¢â€¢â€¢"
               onChange={(e) => {
                 setPin(e.target.value);
                 setError(false);
@@ -126,15 +126,16 @@ export const SecretAdminTrigger: React.FC = () => {
               className="flex-1 py-3 rounded-xl bg-[#20BFFF] hover:bg-[#1bb0ec] text-[#08090B] font-extrabold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all active:scale-95"
             >
               <span>Ingresar al Panel</span>
-              <ArrowRight className="w-4 h-4" />
+              <ArrowRight className="icon-sm" />
             </button>
           </div>
         </form>
 
         <p className="text-[10px] text-gray-500 text-center pt-2 border-t border-white/[0.05]">
-          En celular: <strong>3 toques rápidos</strong> o <strong>mantener presionado 2 seg</strong> en &quot;Pakova&quot;
+          En celular: <strong>3 toques rÃ¡pidos</strong> o <strong>mantener presionado 2 seg</strong> en &quot;Pakova&quot;
         </p>
       </div>
     </div>
   );
 };
+

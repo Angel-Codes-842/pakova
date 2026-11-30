@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
@@ -165,14 +165,14 @@ export default function AdminDashboardPage() {
   const [isCwServiceModalOpen, setIsCwServiceModalOpen] = useState(false);
   const [editingCwService, setEditingCwService] = useState<CarwashService | null>(null);
 
-  // Modal: Turno Barbería Manual
+  // Modal: Turno BarberÃ­a Manual
   const [isBarberModalOpen, setIsBarberModalOpen] = useState(false);
 
   // Modal: Barbero Staff
   const [isBarberStaffModalOpen, setIsBarberStaffModalOpen] = useState(false);
   const [editingBarberStaff, setEditingBarberStaff] = useState<BarberStaff | null>(null);
 
-  // Modal: Servicio Barbería
+  // Modal: Servicio BarberÃ­a
   const [isBarberServiceModalOpen, setIsBarberServiceModalOpen] = useState(false);
   const [editingBarberService, setEditingBarberService] = useState<BarberService | null>(null);
 
@@ -198,11 +198,11 @@ export default function AdminDashboardPage() {
     barberAppointments.filter((b) => b.status === 'pendiente').length +
     shopOrders.filter((s) => s.status === 'pendiente').length;
 
-  // Guard de autenticación
+  // Guard de autenticaciÃ³n
   if (checkingAuth) {
     return (
       <div className="min-h-screen bg-[#08090B] flex items-center justify-center">
-        <div className="w-8 h-8 border-2 border-[#20BFFF] border-t-transparent rounded-full animate-spin" />
+        <div className="icon-lg border-2 border-[#20BFFF] border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
@@ -223,7 +223,7 @@ export default function AdminDashboardPage() {
       {/* Toast Notification */}
       {toastMessage && (
         <div className="fixed bottom-6 right-6 z-50 px-5 py-3 rounded-xl bg-[#111318] border border-white/20 text-white text-xs font-semibold shadow-2xl flex items-center gap-2.5 animate-bounce">
-          <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+          <CheckCircle2 className="icon-sm text-emerald-400" />
           <span>{toastMessage}</span>
         </div>
       )}
@@ -236,14 +236,14 @@ export default function AdminDashboardPage() {
               href="/"
               className="flex items-center gap-2 text-xs font-semibold text-[#A6A8AD] hover:text-white transition-colors group"
             >
-              <ArrowLeft className="w-4 h-4 transition-transform group-hover:-translate-x-1" />
+              <ArrowLeft className="icon-sm transition-transform group-hover:-translate-x-1" />
               <span className="hidden sm:inline">Sitio Pakova</span>
             </Link>
             <span className="text-white/20">|</span>
             <div className="flex items-center gap-2.5">
               <span className="w-2.5 h-2.5 rounded-full bg-[#20BFFF]" />
               <span className="text-sm font-black tracking-wider text-white uppercase">
-                Panel de Administración Pakova
+                Panel de AdministraciÃ³n Pakova
               </span>
               <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded-full bg-white/[0.06] text-gray-400 border border-white/10 hidden md:inline">
                 Control Total
@@ -272,13 +272,13 @@ export default function AdminDashboardPage() {
               onClick={() => {
                 logoutAdmin();
                 setSession(null);
-                showToast('Sesión cerrada');
+                showToast('SesiÃ³n cerrada');
               }}
               className="px-3 py-1.5 rounded-xl bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-xs text-red-400 font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
-              title="Cerrar Sesión"
+              title="Cerrar SesiÃ³n"
             >
               <LogOut className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Cerrar Sesión</span>
+              <span className="hidden sm:inline">Cerrar SesiÃ³n</span>
             </button>
           </div>
         </div>
@@ -290,7 +290,7 @@ export default function AdminDashboardPage() {
         {/* SIDEBAR NAVIGATION */}
         <aside className="w-full md:w-64 border-b md:border-b-0 md:border-r border-white/[0.08] bg-[#08090B] p-4 shrink-0 space-y-1">
           <div className="text-[10px] font-bold uppercase tracking-wider text-gray-500 px-3 py-2">
-            Módulos de Gestión
+            MÃ³dulos de GestiÃ³n
           </div>
 
           <button
@@ -301,7 +301,7 @@ export default function AdminDashboardPage() {
                 : 'text-gray-400 hover:text-white hover:bg-white/[0.04]'
             }`}
           >
-            <TrendingUp className="w-4 h-4" />
+            <TrendingUp className="icon-sm" />
             <span>Resumen Global</span>
           </button>
 
@@ -314,7 +314,7 @@ export default function AdminDashboardPage() {
             }`}
           >
             <div className="flex items-center gap-3">
-              <Car className="w-4 h-4" />
+              <Car className="icon-sm" />
               <span>Car Wash</span>
             </div>
             <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-black/20 font-mono">
@@ -331,7 +331,7 @@ export default function AdminDashboardPage() {
             }`}
           >
             <div className="flex items-center gap-3">
-              <ShoppingBag className="w-4 h-4" />
+              <ShoppingBag className="icon-sm" />
               <span>Telephone Shop</span>
             </div>
             <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-black/20 font-mono">
@@ -348,7 +348,7 @@ export default function AdminDashboardPage() {
             }`}
           >
             <div className="flex items-center gap-3">
-              <Scissors className="w-4 h-4" />
+              <Scissors className="icon-sm" />
               <span>Pakova Barber</span>
             </div>
             <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-black/20 font-mono">
@@ -367,7 +367,7 @@ export default function AdminDashboardPage() {
             }`}
           >
             <div className="flex items-center gap-3">
-              <Users className="w-4 h-4" />
+              <Users className="icon-sm" />
               <span>Clientes Unificados</span>
             </div>
             <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-black/20 font-mono">
@@ -383,7 +383,7 @@ export default function AdminDashboardPage() {
                 : 'text-gray-400 hover:text-white hover:bg-white/[0.04]'
             }`}
           >
-            <Settings className="w-4 h-4" />
+            <Settings className="icon-sm" />
             <span>Ajustes & WhatsApp</span>
           </button>
         </aside>
@@ -401,7 +401,7 @@ export default function AdminDashboardPage() {
                   Resumen Global de Operaciones
                 </h1>
                 <p className="text-xs text-gray-400">
-                  Métricas consolidadas de los 3 negocios de Pakova en tiempo real.
+                  MÃ©tricas consolidadas de los 3 negocios de Pakova en tiempo real.
                 </p>
               </div>
 
@@ -410,9 +410,9 @@ export default function AdminDashboardPage() {
                 <div className="p-5 rounded-2xl bg-[#111318] border border-white/[0.08]">
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400">
-                      Total Facturación
+                      Total FacturaciÃ³n
                     </span>
-                    <DollarSign className="w-4 h-4 text-emerald-400" />
+                    <DollarSign className="icon-sm text-emerald-400" />
                   </div>
                   <div className="text-2xl font-black text-white">{formatPrice(globalRevenue)}</div>
                   <div className="text-[10px] text-gray-500 mt-1">Estimado acumulado sin cancelados</div>
@@ -423,7 +423,7 @@ export default function AdminDashboardPage() {
                     <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400">
                       Car Wash Turnos
                     </span>
-                    <Car className="w-4 h-4 text-[#20BFFF]" />
+                    <Car className="icon-sm text-[#20BFFF]" />
                   </div>
                   <div className="text-2xl font-black text-[#20BFFF]">{cwAppointments.length}</div>
                   <div className="text-[10px] text-gray-400 mt-1">
@@ -436,7 +436,7 @@ export default function AdminDashboardPage() {
                     <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400">
                       Telephone Shop Ventas
                     </span>
-                    <ShoppingBag className="w-4 h-4 text-[#E32636]" />
+                    <ShoppingBag className="icon-sm text-[#E32636]" />
                   </div>
                   <div className="text-2xl font-black text-[#E32636]">{shopOrders.length}</div>
                   <div className="text-[10px] text-gray-400 mt-1">
@@ -449,11 +449,11 @@ export default function AdminDashboardPage() {
                     <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400">
                       Pakova Barber Cortes
                     </span>
-                    <Scissors className="w-4 h-4 text-[#F5C542]" />
+                    <Scissors className="icon-sm text-[#F5C542]" />
                   </div>
                   <div className="text-2xl font-black text-[#F5C542]">{barberAppointments.length}</div>
                   <div className="text-[10px] text-gray-400 mt-1">
-                    {formatPrice(totalRevenueBarber)} en sillón
+                    {formatPrice(totalRevenueBarber)} en sillÃ³n
                   </div>
                 </div>
               </div>
@@ -462,14 +462,14 @@ export default function AdminDashboardPage() {
               {totalPending > 0 && (
                 <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between gap-4">
                   <div className="flex items-center gap-3">
-                    <AlertCircle className="w-5 h-5 text-amber-400 shrink-0" />
+                    <AlertCircle className="icon-md text-amber-400 shrink-0" />
                     <p className="text-xs text-amber-200">
-                      Tenés <strong>{totalPending} pedidos o turnos pendientes</strong> que requieren
-                      confirmación o atención.
+                      TenÃ©s <strong>{totalPending} pedidos o turnos pendientes</strong> que requieren
+                      confirmaciÃ³n o atenciÃ³n.
                     </p>
                   </div>
                   <span className="text-[10px] font-bold uppercase px-3 py-1 rounded-lg bg-amber-400 text-black shrink-0">
-                    Atención Requerida
+                    AtenciÃ³n Requerida
                   </span>
                 </div>
               )}
@@ -478,11 +478,11 @@ export default function AdminDashboardPage() {
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="p-5 rounded-2xl bg-[#111318] border border-[#20BFFF]/20 space-y-3">
                   <div className="flex items-center gap-2 text-[#20BFFF] font-bold text-xs uppercase">
-                    <Car className="w-4 h-4" />
+                    <Car className="icon-sm" />
                     <span>Pakova Car Wash</span>
                   </div>
                   <p className="text-xs text-gray-400">
-                    Gestioná la agenda de lavado, agregá turnos manuales y ajustá precios de los servicios.
+                    GestionÃ¡ la agenda de lavado, agregÃ¡ turnos manuales y ajustÃ¡ precios de los servicios.
                   </p>
                   <button
                     onClick={() => {
@@ -491,17 +491,17 @@ export default function AdminDashboardPage() {
                     }}
                     className="w-full py-2.5 rounded-xl bg-[#20BFFF]/10 hover:bg-[#20BFFF] text-[#20BFFF] hover:text-[#08090B] font-bold text-xs uppercase tracking-wider transition-all"
                   >
-                    Ver Agenda Car Wash →
+                    Ver Agenda Car Wash â†’
                   </button>
                 </div>
 
                 <div className="p-5 rounded-2xl bg-[#111318] border border-[#E32636]/20 space-y-3">
                   <div className="flex items-center gap-2 text-[#E32636] font-bold text-xs uppercase">
-                    <ShoppingBag className="w-4 h-4" />
+                    <ShoppingBag className="icon-sm" />
                     <span>Telephone Shop</span>
                   </div>
                   <p className="text-xs text-gray-400">
-                    Administrá los pedidos de perfumes, ropa y accesorios, o agregá nuevos productos al catálogo.
+                    AdministrÃ¡ los pedidos de perfumes, ropa y accesorios, o agregÃ¡ nuevos productos al catÃ¡logo.
                   </p>
                   <button
                     onClick={() => {
@@ -510,17 +510,17 @@ export default function AdminDashboardPage() {
                     }}
                     className="w-full py-2.5 rounded-xl bg-[#E32636]/10 hover:bg-[#E32636] text-[#E32636] hover:text-white font-bold text-xs uppercase tracking-wider transition-all"
                   >
-                    Gestionar Catálogo →
+                    Gestionar CatÃ¡logo â†’
                   </button>
                 </div>
 
                 <div className="p-5 rounded-2xl bg-[#111318] border border-[#F5C542]/20 space-y-3">
                   <div className="flex items-center gap-2 text-[#F5C542] font-bold text-xs uppercase">
-                    <Scissors className="w-4 h-4" />
+                    <Scissors className="icon-sm" />
                     <span>Pakova Barber</span>
                   </div>
                   <p className="text-xs text-gray-400">
-                    Coordiná los sillones de corte y barba, gestioná el equipo de barberos y sus tarifas.
+                    CoordinÃ¡ los sillones de corte y barba, gestionÃ¡ el equipo de barberos y sus tarifas.
                   </p>
                   <button
                     onClick={() => {
@@ -529,7 +529,7 @@ export default function AdminDashboardPage() {
                     }}
                     className="w-full py-2.5 rounded-xl bg-[#F5C542]/10 hover:bg-[#F5C542] text-[#F5C542] hover:text-[#08090B] font-bold text-xs uppercase tracking-wider transition-all"
                   >
-                    Ver Turnos Barbería →
+                    Ver Turnos BarberÃ­a â†’
                   </button>
                 </div>
               </div>
@@ -538,9 +538,9 @@ export default function AdminDashboardPage() {
               <div className="p-6 rounded-2xl bg-[#111318] border border-white/[0.08] space-y-4">
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-bold text-white uppercase tracking-wider">
-                    Última Actividad Registrada
+                    Ãšltima Actividad Registrada
                   </h3>
-                  <span className="text-[11px] text-gray-500">Últimos movimientos en Pakova</span>
+                  <span className="text-[11px] text-gray-500">Ãšltimos movimientos en Pakova</span>
                 </div>
 
                 <div className="space-y-2">
@@ -553,7 +553,7 @@ export default function AdminDashboardPage() {
                         <span className="w-2 h-2 rounded-full bg-[#20BFFF]" />
                         <span className="font-mono text-[#20BFFF] font-bold">{a.id}</span>
                         <span className="text-white font-semibold">{a.client_name}</span>
-                        <span className="text-gray-500">· Car Wash ({a.vehicle_model})</span>
+                        <span className="text-gray-500">Â· Car Wash ({a.vehicle_model})</span>
                       </div>
                       <div className="flex items-center gap-3">
                         <span className="font-mono font-bold text-white">{formatPrice(Number(a.total_price))}</span>
@@ -573,7 +573,7 @@ export default function AdminDashboardPage() {
                         <span className="w-2 h-2 rounded-full bg-[#E32636]" />
                         <span className="font-mono text-[#E32636] font-bold">{o.id}</span>
                         <span className="text-white font-semibold">{o.client_name}</span>
-                        <span className="text-gray-500">· Telephone Shop ({o.delivery_type})</span>
+                        <span className="text-gray-500">Â· Telephone Shop ({o.delivery_type})</span>
                       </div>
                       <div className="flex items-center gap-3">
                         <span className="font-mono font-bold text-white">{formatPrice(Number(o.total))}</span>
@@ -593,7 +593,7 @@ export default function AdminDashboardPage() {
                         <span className="w-2 h-2 rounded-full bg-[#F5C542]" />
                         <span className="font-mono text-[#F5C542] font-bold">{b.id}</span>
                         <span className="text-white font-semibold">{b.client_name}</span>
-                        <span className="text-gray-500">· Pakova Barber</span>
+                        <span className="text-gray-500">Â· Pakova Barber</span>
                       </div>
                       <div className="flex items-center gap-3">
                         <span className="font-mono font-bold text-white">{formatPrice(Number(b.price))}</span>
@@ -617,11 +617,11 @@ export default function AdminDashboardPage() {
               <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.08] pb-4">
                 <div>
                   <h1 className="text-xl sm:text-2xl font-black text-white uppercase tracking-tight flex items-center gap-3">
-                    <span className="w-3 h-3 rounded-full bg-[#20BFFF]" />
-                    Pakova Car Wash — Gestión
+                    <span className="icon-sm rounded-full bg-[#20BFFF]" />
+                    Pakova Car Wash â€” GestiÃ³n
                   </h1>
                   <p className="text-xs text-gray-400">
-                    Administrá los turnos agendados, creá turnos manuales y gestioná tarifas.
+                    AdministrÃ¡ los turnos agendados, creÃ¡ turnos manuales y gestionÃ¡ tarifas.
                   </p>
                 </div>
 
@@ -654,7 +654,7 @@ export default function AdminDashboardPage() {
                       onClick={() => setIsCwModalOpen(true)}
                       className="px-4 py-2 rounded-xl bg-[#20BFFF] hover:bg-[#1bb0ec] text-[#08090B] font-bold text-xs uppercase flex items-center gap-2 transition-all cursor-pointer"
                     >
-                      <Plus className="w-4 h-4" />
+                      <Plus className="icon-sm" />
                       <span>Nuevo Turno Manual</span>
                     </button>
                   ) : (
@@ -665,7 +665,7 @@ export default function AdminDashboardPage() {
                       }}
                       className="px-4 py-2 rounded-xl bg-[#20BFFF] hover:bg-[#1bb0ec] text-[#08090B] font-bold text-xs uppercase flex items-center gap-2 transition-all cursor-pointer"
                     >
-                      <Plus className="w-4 h-4" />
+                      <Plus className="icon-sm" />
                       <span>Agregar Servicio</span>
                     </button>
                   )}
@@ -725,7 +725,7 @@ export default function AdminDashboardPage() {
                                 #{apt.id}
                               </span>
                               <span className="text-xs text-gray-300 font-semibold">
-                                {apt.appointment_date} · {apt.appointment_time} hs
+                                {apt.appointment_date} Â· {apt.appointment_time} hs
                               </span>
                               <span className="text-gray-500 text-xs">|</span>
                               <span className="text-xs font-bold uppercase text-white">
@@ -745,8 +745,8 @@ export default function AdminDashboardPage() {
                               <div>
                                 <span className="text-gray-500">Adicionales: </span>
                                 <span className="text-gray-300">
-                                  {apt.include_engine ? '• Motor a Vapor ' : ''}
-                                  {apt.include_scent ? '• Aromatizante' : ''}
+                                  {apt.include_engine ? 'â€¢ Motor a Vapor ' : ''}
+                                  {apt.include_scent ? 'â€¢ Aromatizante' : ''}
                                   {!apt.include_engine && !apt.include_scent ? 'Sin extras' : ''}
                                 </span>
                               </div>
@@ -812,7 +812,7 @@ export default function AdminDashboardPage() {
                               </a>
                               <button
                                 onClick={() => {
-                                  if (confirm(`¿Eliminar turno #${apt.id}?`)) {
+                                  if (confirm(`Â¿Eliminar turno #${apt.id}?`)) {
                                     deleteCarwashAppointmentLocal(apt.id);
                                     showToast('Turno eliminado');
                                   }
@@ -850,7 +850,7 @@ export default function AdminDashboardPage() {
                             #{srv.id}
                           </span>
                           <span className="text-xs text-gray-400">
-                            ⏱ {srv.durationMinutes} minutos
+                            â± {srv.durationMinutes} minutos
                           </span>
                         </div>
                         <h3 className="text-base font-bold text-white uppercase">{srv.name}</h3>
@@ -874,7 +874,7 @@ export default function AdminDashboardPage() {
                         </button>
                         <button
                           onClick={() => {
-                            if (confirm(`¿Eliminar servicio "${srv.name}"?`)) {
+                            if (confirm(`Â¿Eliminar servicio "${srv.name}"?`)) {
                               deleteCarwashService(srv.id);
                               showToast('Servicio eliminado');
                             }
@@ -900,11 +900,11 @@ export default function AdminDashboardPage() {
               <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.08] pb-4">
                 <div>
                   <h1 className="text-xl sm:text-2xl font-black text-white uppercase tracking-tight flex items-center gap-3">
-                    <span className="w-3 h-3 rounded-full bg-[#E32636]" />
-                    Telephone Shop — Catálogo & Pedidos
+                    <span className="icon-sm rounded-full bg-[#E32636]" />
+                    Telephone Shop â€” CatÃ¡logo & Pedidos
                   </h1>
                   <p className="text-xs text-gray-400">
-                    Gestioná órdenes entrantes y administrá los productos del e-commerce.
+                    GestionÃ¡ Ã³rdenes entrantes y administrÃ¡ los productos del e-commerce.
                   </p>
                 </div>
 
@@ -928,7 +928,7 @@ export default function AdminDashboardPage() {
                           : 'text-gray-400 hover:text-white'
                       }`}
                     >
-                      Catálogo de Productos ({products.length})
+                      CatÃ¡logo de Productos ({products.length})
                     </button>
                   </div>
 
@@ -940,7 +940,7 @@ export default function AdminDashboardPage() {
                       }}
                       className="px-4 py-2 rounded-xl bg-[#E32636] hover:bg-[#d02030] text-white font-bold text-xs uppercase flex items-center gap-2 transition-all cursor-pointer shadow-lg shadow-[#E32636]/20"
                     >
-                      <Plus className="w-4 h-4" />
+                      <Plus className="icon-sm" />
                       <span>Agregar Producto</span>
                     </button>
                   )}
@@ -956,7 +956,7 @@ export default function AdminDashboardPage() {
                       <Search className="w-3.5 h-3.5 text-gray-500 absolute left-3 top-1/2 -translate-y-1/2" />
                       <input
                         type="text"
-                        placeholder="Buscar por cliente, teléfono o ID de pedido..."
+                        placeholder="Buscar por cliente, telÃ©fono o ID de pedido..."
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
                         className="w-full pl-9 pr-3 py-2 rounded-xl bg-[#111318] border border-white/10 text-white text-xs placeholder:text-gray-500 focus:outline-none focus:border-[#E32636]"
@@ -984,7 +984,7 @@ export default function AdminDashboardPage() {
                                 #{ord.id}
                               </span>
                               <span className="text-xs font-bold uppercase text-white">
-                                Modalidad: {ord.delivery_type === 'local' ? 'Retiro en Local' : 'Envío a Domicilio'}
+                                Modalidad: {ord.delivery_type === 'local' ? 'Retiro en Local' : 'EnvÃ­o a Domicilio'}
                               </span>
                               <span className="text-gray-500 text-xs">|</span>
                               <span className="text-xs font-bold text-emerald-400 font-mono">
@@ -1000,7 +1000,7 @@ export default function AdminDashboardPage() {
                               </div>
                               {ord.delivery_type === 'envio' && (
                                 <div>
-                                  <span className="text-gray-500">Dirección: </span>
+                                  <span className="text-gray-500">DirecciÃ³n: </span>
                                   <span className="text-gray-200">{ord.delivery_address}</span>
                                 </div>
                               )}
@@ -1057,7 +1057,7 @@ export default function AdminDashboardPage() {
                             >
                               <option value="pendiente" className="bg-[#111318] text-white">Pendiente</option>
                               <option value="confirmado" className="bg-[#111318] text-white">Confirmado</option>
-                              <option value="preparando" className="bg-[#111318] text-white">En Preparación</option>
+                              <option value="preparando" className="bg-[#111318] text-white">En PreparaciÃ³n</option>
                               <option value="entregado" className="bg-[#111318] text-white">Entregado</option>
                               <option value="cancelado" className="bg-[#111318] text-white">Cancelado</option>
                             </select>
@@ -1076,7 +1076,7 @@ export default function AdminDashboardPage() {
                               </a>
                               <button
                                 onClick={() => {
-                                  if (confirm(`¿Eliminar pedido #${ord.id}?`)) {
+                                  if (confirm(`Â¿Eliminar pedido #${ord.id}?`)) {
                                     deleteShopOrderLocal(ord.id);
                                     showToast('Pedido eliminado');
                                   }
@@ -1100,7 +1100,7 @@ export default function AdminDashboardPage() {
                 </div>
               )}
 
-              {/* SUBTAB: CATÁLOGO DE PRODUCTOS (CRUD) */}
+              {/* SUBTAB: CATÃLOGO DE PRODUCTOS (CRUD) */}
               {subTabTienda === 'productos' && (
                 <div className="space-y-4">
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
@@ -1169,9 +1169,9 @@ export default function AdminDashboardPage() {
                               </button>
                               <button
                                 onClick={() => {
-                                  if (confirm(`¿Eliminar producto "${prod.name}"?`)) {
+                                  if (confirm(`Â¿Eliminar producto "${prod.name}"?`)) {
                                     deleteProduct(prod.id);
-                                    showToast('Producto eliminado del catálogo');
+                                    showToast('Producto eliminado del catÃ¡logo');
                                   }
                                 }}
                                 className="p-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 transition-all"
@@ -1198,11 +1198,11 @@ export default function AdminDashboardPage() {
               <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.08] pb-4">
                 <div>
                   <h1 className="text-xl sm:text-2xl font-black text-white uppercase tracking-tight flex items-center gap-3">
-                    <span className="w-3 h-3 rounded-full bg-[#F5C542]" />
-                    Pakova Barber — Gestión de Sillones & Staff
+                    <span className="icon-sm rounded-full bg-[#F5C542]" />
+                    Pakova Barber â€” GestiÃ³n de Sillones & Staff
                   </h1>
                   <p className="text-xs text-gray-400">
-                    Controlá turnos, administrá al equipo de barberos y actualizá precios de corte.
+                    ControlÃ¡ turnos, administrÃ¡ al equipo de barberos y actualizÃ¡ precios de corte.
                   </p>
                 </div>
 
@@ -1245,7 +1245,7 @@ export default function AdminDashboardPage() {
                       onClick={() => setIsBarberModalOpen(true)}
                       className="px-4 py-2 rounded-xl bg-[#F5C542] hover:bg-[#e0b236] text-[#08090B] font-bold text-xs uppercase flex items-center gap-2 transition-all cursor-pointer"
                     >
-                      <Plus className="w-4 h-4" />
+                      <Plus className="icon-sm" />
                       <span>Nuevo Turno Manual</span>
                     </button>
                   ) : subTabBarber === 'barberos' ? (
@@ -1256,7 +1256,7 @@ export default function AdminDashboardPage() {
                       }}
                       className="px-4 py-2 rounded-xl bg-[#F5C542] hover:bg-[#e0b236] text-[#08090B] font-bold text-xs uppercase flex items-center gap-2 transition-all cursor-pointer"
                     >
-                      <UserPlus className="w-4 h-4" />
+                      <UserPlus className="icon-sm" />
                       <span>Agregar Barbero</span>
                     </button>
                   ) : (
@@ -1267,14 +1267,14 @@ export default function AdminDashboardPage() {
                       }}
                       className="px-4 py-2 rounded-xl bg-[#F5C542] hover:bg-[#e0b236] text-[#08090B] font-bold text-xs uppercase flex items-center gap-2 transition-all cursor-pointer"
                     >
-                      <Plus className="w-4 h-4" />
+                      <Plus className="icon-sm" />
                       <span>Nuevo Servicio</span>
                     </button>
                   )}
                 </div>
               </div>
 
-              {/* SUBTAB: TURNOS BARBERÍA */}
+              {/* SUBTAB: TURNOS BARBERÃA */}
               {subTabBarber === 'turnos' && (
                 <div className="space-y-4">
                   <div className="space-y-3">
@@ -1289,7 +1289,7 @@ export default function AdminDashboardPage() {
                               #{apt.id}
                             </span>
                             <span className="text-xs text-gray-300 font-semibold">
-                              {apt.appointment_date} · {apt.appointment_time} hs
+                              {apt.appointment_date} Â· {apt.appointment_time} hs
                             </span>
                             <span className="text-gray-500 text-xs">|</span>
                             <span className="text-xs text-[#F5C542] font-semibold">
@@ -1343,7 +1343,7 @@ export default function AdminDashboardPage() {
                           >
                             <option value="pendiente" className="bg-[#111318] text-white">Pendiente</option>
                             <option value="confirmado" className="bg-[#111318] text-white">Confirmado</option>
-                            <option value="en_atencion" className="bg-[#111318] text-white">En Atención</option>
+                            <option value="en_atencion" className="bg-[#111318] text-white">En AtenciÃ³n</option>
                             <option value="completado" className="bg-[#111318] text-white">Completado</option>
                             <option value="cancelado" className="bg-[#111318] text-white">Cancelado</option>
                           </select>
@@ -1362,7 +1362,7 @@ export default function AdminDashboardPage() {
                             </a>
                             <button
                               onClick={() => {
-                                if (confirm(`¿Eliminar turno #${apt.id}?`)) {
+                                if (confirm(`Â¿Eliminar turno #${apt.id}?`)) {
                                   deleteBarberAppointmentLocal(apt.id);
                                   showToast('Turno eliminado');
                                 }
@@ -1397,7 +1397,7 @@ export default function AdminDashboardPage() {
                         <div>
                           <h4 className="text-sm font-bold text-white">{st.name}</h4>
                           <p className="text-[11px] text-gray-400">{st.role}</p>
-                          <span className="text-[10px] text-[#F5C542] font-bold">★ {st.rating}</span>
+                          <span className="text-[10px] text-[#F5C542] font-bold">â˜… {st.rating}</span>
                         </div>
                       </div>
 
@@ -1414,7 +1414,7 @@ export default function AdminDashboardPage() {
                         </button>
                         <button
                           onClick={() => {
-                            if (confirm(`¿Eliminar barbero "${st.name}"?`)) {
+                            if (confirm(`Â¿Eliminar barbero "${st.name}"?`)) {
                               deleteBarberStaff(st.id);
                               showToast('Barbero eliminado');
                             }
@@ -1430,7 +1430,7 @@ export default function AdminDashboardPage() {
                 </div>
               )}
 
-              {/* SUBTAB: SERVICIOS BARBERÍA */}
+              {/* SUBTAB: SERVICIOS BARBERÃA */}
               {subTabBarber === 'servicios' && (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {barberServices.map((bs) => (
@@ -1443,7 +1443,7 @@ export default function AdminDashboardPage() {
                           <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-white/[0.06] text-gray-300">
                             {bs.category}
                           </span>
-                          <span className="text-xs text-gray-400">⏱ {bs.durationMinutes} min</span>
+                          <span className="text-xs text-gray-400">â± {bs.durationMinutes} min</span>
                         </div>
                         <h4 className="text-sm font-bold text-white uppercase">{bs.name}</h4>
                         <p className="text-xs text-gray-400">{bs.description}</p>
@@ -1461,11 +1461,11 @@ export default function AdminDashboardPage() {
                           className="flex-1 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-all border border-white/10"
                         >
                           <Pencil className="w-3.5 h-3.5" />
-                          <span>Editar Precio & Duración</span>
+                          <span>Editar Precio & DuraciÃ³n</span>
                         </button>
                         <button
                           onClick={() => {
-                            if (confirm(`¿Eliminar servicio "${bs.name}"?`)) {
+                            if (confirm(`Â¿Eliminar servicio "${bs.name}"?`)) {
                               deleteBarberService(bs.id);
                               showToast('Servicio eliminado');
                             }
@@ -1489,11 +1489,11 @@ export default function AdminDashboardPage() {
             <div className="space-y-6">
               <div className="border-b border-white/[0.08] pb-4">
                 <h1 className="text-xl sm:text-2xl font-black text-white uppercase tracking-tight flex items-center gap-3">
-                  <Users className="w-6 h-6 text-white" />
+                  <Users className="icon-md text-white" />
                   Directorio Unificado de Clientes Pakova
                 </h1>
                 <p className="text-xs text-gray-400">
-                  Base de clientes consolidada a partir de reservas de lavado, barbería y compras en la tienda.
+                  Base de clientes consolidada a partir de reservas de lavado, barberÃ­a y compras en la tienda.
                 </p>
               </div>
 
@@ -1525,12 +1525,12 @@ export default function AdminDashboardPage() {
                       </div>
 
                       <div className="flex flex-wrap items-center gap-4 text-xs text-gray-400">
-                        <span>Teléfono: <strong className="text-white">{cli.phone}</strong></span>
-                        <span>·</span>
+                        <span>TelÃ©fono: <strong className="text-white">{cli.phone}</strong></span>
+                        <span>Â·</span>
                         <span>Turnos: <strong className="text-white">{cli.totalAppointments}</strong></span>
-                        <span>·</span>
+                        <span>Â·</span>
                         <span>Pedidos: <strong className="text-white">{cli.totalOrders}</strong></span>
-                        <span>·</span>
+                        <span>Â·</span>
                         <span>Consumo Total: <strong className="text-emerald-400 font-mono">{formatPrice(cli.totalSpent)}</strong></span>
                       </div>
                     </div>
@@ -1543,7 +1543,7 @@ export default function AdminDashboardPage() {
                       rel="noreferrer"
                       className="px-4 py-2.5 rounded-xl bg-white/[0.04] hover:bg-[#25D366] hover:text-black text-gray-300 font-bold text-xs uppercase flex items-center justify-center gap-2 border border-white/10 transition-all shrink-0"
                     >
-                      <Phone className="w-4 h-4 text-[#25D366] group-hover:text-black" />
+                      <Phone className="icon-sm text-[#25D366] group-hover:text-black" />
                       <span>Contactar por WhatsApp</span>
                     </a>
                   </div>
@@ -1551,7 +1551,7 @@ export default function AdminDashboardPage() {
 
                 {clients.length === 0 && (
                   <div className="text-center py-12 text-gray-500 text-xs">
-                    Aún no hay clientes registrados en el sistema.
+                    AÃºn no hay clientes registrados en el sistema.
                   </div>
                 )}
               </div>
@@ -1565,11 +1565,11 @@ export default function AdminDashboardPage() {
             <div className="space-y-6 max-w-3xl">
               <div className="border-b border-white/[0.08] pb-4">
                 <h1 className="text-xl sm:text-2xl font-black text-white uppercase tracking-tight flex items-center gap-3">
-                  <Settings className="w-6 h-6 text-white" />
+                  <Settings className="icon-md text-white" />
                   Ajustes Generales del Negocio
                 </h1>
                 <p className="text-xs text-gray-400">
-                  Configurá el número oficial de WhatsApp que recibe las reservas y los datos del local.
+                  ConfigurÃ¡ el nÃºmero oficial de WhatsApp que recibe las reservas y los datos del local.
                 </p>
               </div>
 
@@ -1577,13 +1577,13 @@ export default function AdminDashboardPage() {
                 onSubmit={(e) => {
                   e.preventDefault();
                   saveBusinessSettings(settings);
-                  showToast('Ajustes guardados con éxito');
+                  showToast('Ajustes guardados con Ã©xito');
                 }}
                 className="p-6 rounded-2xl bg-[#111318] border border-white/[0.08] space-y-4 text-xs"
               >
                 <div>
                   <label className="font-bold text-gray-300 uppercase block mb-1.5">
-                    Número de WhatsApp Oficial (con código de país sin signos)
+                    NÃºmero de WhatsApp Oficial (con cÃ³digo de paÃ­s sin signos)
                   </label>
                   <input
                     type="text"
@@ -1593,13 +1593,13 @@ export default function AdminDashboardPage() {
                     className="w-full px-3.5 py-2.5 rounded-xl bg-black border border-white/10 text-white font-mono focus:outline-none focus:border-[#20BFFF]"
                   />
                   <p className="text-[10px] text-gray-500 mt-1">
-                    A este número llegarán todos los mensajes de reservas de Car Wash, turnos de Barbería y pedidos de la Tienda.
+                    A este nÃºmero llegarÃ¡n todos los mensajes de reservas de Car Wash, turnos de BarberÃ­a y pedidos de la Tienda.
                   </p>
                 </div>
 
                 <div>
                   <label className="font-bold text-gray-300 uppercase block mb-1.5">
-                    Dirección Comercial del Complejo
+                    DirecciÃ³n Comercial del Complejo
                   </label>
                   <input
                     type="text"
@@ -1611,7 +1611,7 @@ export default function AdminDashboardPage() {
 
                 <div>
                   <label className="font-bold text-gray-300 uppercase block mb-1.5">
-                    Horarios de Atención
+                    Horarios de AtenciÃ³n
                   </label>
                   <input
                     type="text"
@@ -1634,7 +1634,7 @@ export default function AdminDashboardPage() {
                     onClick={() => {
                       if (
                         confirm(
-                          '¿Restablecer todos los datos a la configuración inicial demo? (Se restaurarán los turnos, servicios y productos de prueba)'
+                          'Â¿Restablecer todos los datos a la configuraciÃ³n inicial demo? (Se restaurarÃ¡n los turnos, servicios y productos de prueba)'
                         )
                       ) {
                         resetAllDataToDefault();
@@ -1652,37 +1652,37 @@ export default function AdminDashboardPage() {
               {/* Password & PIN Change Security Card */}
               <div className="p-6 rounded-2xl bg-[#111318] border border-white/[0.08] space-y-4 text-xs">
                 <div className="flex items-center gap-2">
-                  <Lock className="w-4 h-4 text-[#20BFFF]" />
+                  <Lock className="icon-sm text-[#20BFFF]" />
                   <h3 className="text-sm font-bold text-white uppercase tracking-wider">
                     Seguridad: Cambiar Claves de Administrador
                   </h3>
                 </div>
                 <p className="text-gray-400">
-                  Modificá tu contraseña o código PIN para acceder a este panel desde celular o computadora.
+                  ModificÃ¡ tu contraseÃ±a o cÃ³digo PIN para acceder a este panel desde celular o computadora.
                 </p>
 
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
                     if (!newAdminPassword && !newAdminPin) {
-                      alert('Ingresa una nueva contraseña o un nuevo PIN.');
+                      alert('Ingresa una nueva contraseÃ±a o un nuevo PIN.');
                       return;
                     }
                     updateStoredCredentials(newAdminPassword || undefined, newAdminPin || undefined);
                     setNewAdminPassword('');
                     setNewAdminPin('');
-                    showToast('Claves de administrador actualizadas con éxito');
+                    showToast('Claves de administrador actualizadas con Ã©xito');
                   }}
                   className="space-y-3 pt-2"
                 >
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="font-semibold text-gray-300 block mb-1">
-                        Nueva Contraseña
+                        Nueva ContraseÃ±a
                       </label>
                       <input
                         type="password"
-                        placeholder="Dejar vacío para no cambiar"
+                        placeholder="Dejar vacÃ­o para no cambiar"
                         value={newAdminPassword}
                         onChange={(e) => setNewAdminPassword(e.target.value)}
                         className="w-full px-3 py-2 rounded-xl bg-black border border-white/10 text-white font-mono focus:outline-none focus:border-[#20BFFF]"
@@ -1690,11 +1690,11 @@ export default function AdminDashboardPage() {
                     </div>
                     <div>
                       <label className="font-semibold text-gray-300 block mb-1">
-                        Nuevo Código PIN (ej: 2026)
+                        Nuevo CÃ³digo PIN (ej: 2026)
                       </label>
                       <input
                         type="text"
-                        placeholder="Dejar vacío para no cambiar"
+                        placeholder="Dejar vacÃ­o para no cambiar"
                         value={newAdminPin}
                         onChange={(e) => setNewAdminPin(e.target.value)}
                         className="w-full px-3 py-2 rounded-xl bg-black border border-white/10 text-white font-mono focus:outline-none focus:border-[#20BFFF]"
@@ -1724,13 +1724,13 @@ export default function AdminDashboardPage() {
           <div className="w-full max-w-lg bg-[#111318] border border-white/20 rounded-2xl p-6 space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-white/10 pb-3">
               <h3 className="text-sm font-bold text-white uppercase tracking-wider">
-                {editingProduct ? 'Editar Producto' : 'Nuevo Producto en Catálogo'}
+                {editingProduct ? 'Editar Producto' : 'Nuevo Producto en CatÃ¡logo'}
               </h3>
               <button
                 onClick={() => setIsProductModalOpen(false)}
                 className="text-gray-400 hover:text-white"
               >
-                <X className="w-5 h-5" />
+                <X className="icon-md" />
               </button>
             </div>
 
@@ -1752,7 +1752,7 @@ export default function AdminDashboardPage() {
                 };
                 saveProduct(newProd);
                 setIsProductModalOpen(false);
-                showToast(`Producto ${newProd.name} guardado con éxito`);
+                showToast(`Producto ${newProd.name} guardado con Ã©xito`);
               }}
               className="space-y-3 text-xs"
             >
@@ -1777,7 +1777,7 @@ export default function AdminDashboardPage() {
                   />
                 </div>
                 <div>
-                  <label className="text-gray-400 uppercase font-semibold block mb-1">Categoría</label>
+                  <label className="text-gray-400 uppercase font-semibold block mb-1">CategorÃ­a</label>
                   <select
                     name="category"
                     defaultValue={editingProduct?.category || 'decants'}
@@ -1828,7 +1828,7 @@ export default function AdminDashboardPage() {
               </div>
 
               <div>
-                <label className="text-gray-400 uppercase font-semibold block mb-1">Descripción</label>
+                <label className="text-gray-400 uppercase font-semibold block mb-1">DescripciÃ³n</label>
                 <textarea
                   name="description"
                   rows={3}
@@ -1887,10 +1887,10 @@ export default function AdminDashboardPage() {
           <div className="w-full max-w-lg bg-[#111318] border border-white/20 rounded-2xl p-6 space-y-4">
             <div className="flex items-center justify-between border-b border-white/10 pb-3">
               <h3 className="text-sm font-bold text-white uppercase tracking-wider">
-                Nuevo Turno Manual — Car Wash
+                Nuevo Turno Manual â€” Car Wash
               </h3>
               <button onClick={() => setIsCwModalOpen(false)} className="text-gray-400 hover:text-white">
-                <X className="w-5 h-5" />
+                <X className="icon-md" />
               </button>
             </div>
 
@@ -1913,7 +1913,7 @@ export default function AdminDashboardPage() {
                   appointment_time: (form.elements.namedItem('time') as HTMLInputElement).value,
                   total_price: Number((form.elements.namedItem('price') as HTMLInputElement).value),
                   status: 'confirmado',
-                  notes: 'Turno cargado manualmente desde administración.',
+                  notes: 'Turno cargado manualmente desde administraciÃ³n.',
                   created_at: new Date().toISOString(),
                 };
                 saveCarwashAppointment(newApt);
@@ -1928,12 +1928,12 @@ export default function AdminDashboardPage() {
                   <input
                     name="clientName"
                     required
-                    placeholder="Ej: Lucas Pérez"
+                    placeholder="Ej: Lucas PÃ©rez"
                     className="w-full px-3 py-2 rounded-xl bg-black border border-white/10 text-white focus:outline-none focus:border-[#20BFFF]"
                   />
                 </div>
                 <div>
-                  <label className="text-gray-400 uppercase font-semibold block mb-1">Teléfono</label>
+                  <label className="text-gray-400 uppercase font-semibold block mb-1">TelÃ©fono</label>
                   <input
                     name="clientPhone"
                     required
@@ -2068,7 +2068,7 @@ export default function AdminDashboardPage() {
                 onClick={() => setIsCwServiceModalOpen(false)}
                 className="text-gray-400 hover:text-white"
               >
-                <X className="w-5 h-5" />
+                <X className="icon-md" />
               </button>
             </div>
 
@@ -2086,7 +2086,7 @@ export default function AdminDashboardPage() {
                 };
                 saveCarwashService(newSrv);
                 setIsCwServiceModalOpen(false);
-                showToast(`Servicio "${newSrv.name}" guardado con éxito`);
+                showToast(`Servicio "${newSrv.name}" guardado con Ã©xito`);
               }}
               className="space-y-3 text-xs"
             >
@@ -2101,7 +2101,7 @@ export default function AdminDashboardPage() {
               </div>
 
               <div>
-                <label className="text-gray-400 uppercase font-semibold block mb-1">Descripción</label>
+                <label className="text-gray-400 uppercase font-semibold block mb-1">DescripciÃ³n</label>
                 <textarea
                   name="description"
                   rows={3}
@@ -2123,7 +2123,7 @@ export default function AdminDashboardPage() {
                   />
                 </div>
                 <div>
-                  <label className="text-gray-400 uppercase font-semibold block mb-1">Duración (min)</label>
+                  <label className="text-gray-400 uppercase font-semibold block mb-1">DuraciÃ³n (min)</label>
                   <input
                     type="number"
                     name="duration"
@@ -2155,17 +2155,17 @@ export default function AdminDashboardPage() {
       )}
 
       {/* ===================================================================== */}
-      {/* MODAL: TURNO MANUAL BARBERÍA */}
+      {/* MODAL: TURNO MANUAL BARBERÃA */}
       {/* ===================================================================== */}
       {isBarberModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="w-full max-w-md bg-[#111318] border border-white/20 rounded-2xl p-6 space-y-4">
             <div className="flex items-center justify-between border-b border-white/10 pb-3">
               <h3 className="text-sm font-bold text-white uppercase tracking-wider">
-                Nuevo Turno Manual — Barbería
+                Nuevo Turno Manual â€” BarberÃ­a
               </h3>
               <button onClick={() => setIsBarberModalOpen(false)} className="text-gray-400 hover:text-white">
-                <X className="w-5 h-5" />
+                <X className="icon-md" />
               </button>
             </div>
 
@@ -2184,7 +2184,7 @@ export default function AdminDashboardPage() {
                   appointment_time: (form.elements.namedItem('time') as HTMLInputElement).value,
                   price: Number((form.elements.namedItem('price') as HTMLInputElement).value),
                   status: 'confirmado',
-                  notes: 'Turno cargado manualmente desde administración.',
+                  notes: 'Turno cargado manualmente desde administraciÃ³n.',
                   created_at: new Date().toISOString(),
                 };
                 saveBarberAppointment(newApt);
@@ -2204,7 +2204,7 @@ export default function AdminDashboardPage() {
                   />
                 </div>
                 <div>
-                  <label className="text-gray-400 uppercase font-semibold block mb-1">Teléfono</label>
+                  <label className="text-gray-400 uppercase font-semibold block mb-1">TelÃ©fono</label>
                   <input
                     name="clientPhone"
                     required
@@ -2236,7 +2236,7 @@ export default function AdminDashboardPage() {
                 >
                   {barberStaff.map((st) => (
                     <option key={st.id} value={st.id}>
-                      {st.name} — {st.role}
+                      {st.name} â€” {st.role}
                     </option>
                   ))}
                 </select>
@@ -2309,7 +2309,7 @@ export default function AdminDashboardPage() {
                 onClick={() => setIsBarberStaffModalOpen(false)}
                 className="text-gray-400 hover:text-white"
               >
-                <X className="w-5 h-5" />
+                <X className="icon-md" />
               </button>
             </div>
 
@@ -2399,20 +2399,20 @@ export default function AdminDashboardPage() {
       )}
 
       {/* ===================================================================== */}
-      {/* MODAL: EDITAR / CREAR SERVICIO BARBERÍA */}
+      {/* MODAL: EDITAR / CREAR SERVICIO BARBERÃA */}
       {/* ===================================================================== */}
       {isBarberServiceModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="w-full max-w-md bg-[#111318] border border-white/20 rounded-2xl p-6 space-y-4">
             <div className="flex items-center justify-between border-b border-white/10 pb-3">
               <h3 className="text-sm font-bold text-white uppercase tracking-wider">
-                {editingBarberService ? 'Editar Servicio Barbería' : 'Nuevo Servicio Barbería'}
+                {editingBarberService ? 'Editar Servicio BarberÃ­a' : 'Nuevo Servicio BarberÃ­a'}
               </h3>
               <button
                 onClick={() => setIsBarberServiceModalOpen(false)}
                 className="text-gray-400 hover:text-white"
               >
-                <X className="w-5 h-5" />
+                <X className="icon-md" />
               </button>
             </div>
 
@@ -2430,7 +2430,7 @@ export default function AdminDashboardPage() {
                 };
                 saveBarberService(newSrv);
                 setIsBarberServiceModalOpen(false);
-                showToast(`Servicio "${newSrv.name}" guardado con éxito`);
+                showToast(`Servicio "${newSrv.name}" guardado con Ã©xito`);
               }}
               className="space-y-3 text-xs"
             >
@@ -2445,7 +2445,7 @@ export default function AdminDashboardPage() {
               </div>
 
               <div>
-                <label className="text-gray-400 uppercase font-semibold block mb-1">Categoría</label>
+                <label className="text-gray-400 uppercase font-semibold block mb-1">CategorÃ­a</label>
                 <select
                   name="category"
                   defaultValue={editingBarberService?.category || 'corte'}
@@ -2459,7 +2459,7 @@ export default function AdminDashboardPage() {
               </div>
 
               <div>
-                <label className="text-gray-400 uppercase font-semibold block mb-1">Descripción</label>
+                <label className="text-gray-400 uppercase font-semibold block mb-1">DescripciÃ³n</label>
                 <textarea
                   name="description"
                   rows={2}
@@ -2481,7 +2481,7 @@ export default function AdminDashboardPage() {
                   />
                 </div>
                 <div>
-                  <label className="text-gray-400 uppercase font-semibold block mb-1">Duración (min)</label>
+                  <label className="text-gray-400 uppercase font-semibold block mb-1">DuraciÃ³n (min)</label>
                   <input
                     type="number"
                     name="duration"
@@ -2515,3 +2515,4 @@ export default function AdminDashboardPage() {
     </div>
   );
 }
+

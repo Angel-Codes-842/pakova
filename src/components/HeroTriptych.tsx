@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React, { useState } from 'react';
 import Link from 'next/link';
@@ -189,7 +189,7 @@ export const HeroTriptych: React.FC = () => {
 
               {/* Slogan */}
               <h3 className="text-xs sm:text-sm font-semibold tracking-widest text-[#F5F5F5] uppercase mb-5 leading-tight">
-                Tu vehículo, como nuevo
+                Tu vehÃ­culo, como nuevo
               </h3>
 
               {/* 3 Featured Services */}
@@ -209,7 +209,7 @@ export const HeroTriptych: React.FC = () => {
                 <div className="flex flex-col items-center py-2 px-1 rounded-lg bg-[#111318]/75 border border-white/[0.06] backdrop-blur-sm">
                   <ShieldCheck className="w-3.5 h-3.5 text-[#20BFFF] mb-1 stroke-[1.5]" />
                   <span className="text-[10px] font-medium text-gray-200 tracking-tight text-center leading-tight">
-                    Protección
+                    ProtecciÃ³n
                   </span>
                 </div>
               </div>
@@ -219,9 +219,9 @@ export const HeroTriptych: React.FC = () => {
                 href="/carwash"
                 className="w-full py-3 px-5 rounded-xl border border-[#20BFFF] bg-[#08090B]/90 text-[#20BFFF] hover:bg-[#20BFFF] hover:text-[#08090B] font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all duration-300 shadow-lg pointer-events-auto active:scale-95"
               >
-                <Calendar className="w-4 h-4 stroke-[1.8]" />
+                <Calendar className="icon-sm stroke-[1.8]" />
                 <span>Reservar Lavado</span>
-                <ArrowRight className="w-4 h-4" />
+                <ArrowRight className="icon-sm" />
               </Link>
             </div>
           </div>
@@ -277,9 +277,9 @@ export const HeroTriptych: React.FC = () => {
                 href="/tienda"
                 className="w-full py-3 px-5 rounded-xl border border-[#E32636] bg-[#08090B]/90 text-[#E32636] hover:bg-[#E32636] hover:text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all duration-300 shadow-lg pointer-events-auto active:scale-95"
               >
-                <ShoppingBag className="w-4 h-4 stroke-[1.8]" />
+                <ShoppingBag className="icon-sm stroke-[1.8]" />
                 <span>Explorar Tienda</span>
-                <ArrowRight className="w-4 h-4" />
+                <ArrowRight className="icon-sm" />
               </Link>
             </div>
           </div>
@@ -303,7 +303,7 @@ export const HeroTriptych: React.FC = () => {
 
               {/* Slogan */}
               <h3 className="text-xs sm:text-sm font-semibold tracking-widest text-[#F5F5F5] uppercase mb-5 leading-tight">
-                Estilo, precisión y confianza
+                Estilo, precisiÃ³n y confianza
               </h3>
 
               {/* 3 Featured Services */}
@@ -333,9 +333,9 @@ export const HeroTriptych: React.FC = () => {
                 href="/barberia"
                 className="w-full py-3 px-5 rounded-xl border border-[#F5C542] bg-[#08090B]/90 text-[#F5C542] hover:bg-[#F5C542] hover:text-[#08090B] font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all duration-300 shadow-lg pointer-events-auto active:scale-95"
               >
-                <Calendar className="w-4 h-4 stroke-[1.8]" />
+                <Calendar className="icon-sm stroke-[1.8]" />
                 <span>Agendar Turno</span>
-                <ArrowRight className="w-4 h-4" />
+                <ArrowRight className="icon-sm" />
               </Link>
             </div>
           </div>
@@ -349,39 +349,7 @@ export const HeroTriptych: React.FC = () => {
       {/* ========================================================================= */}
       <div className="block lg:hidden w-full px-4 py-6">
         
-        {/* Mobile Experience Selector */}
-        <div className="grid grid-cols-3 gap-1 bg-[#111318] p-1.5 rounded-xl mb-4 border border-white/[0.08]">
-          <button
-            onClick={() => setMobileTab('carwash')}
-            className={`py-2 text-xs font-semibold rounded-lg transition-all ${
-              mobileTab === 'carwash'
-                ? 'bg-[#182230] text-[#20BFFF] border border-[#20BFFF]/40'
-                : 'text-gray-400 hover:text-white'
-            }`}
-          >
-            Car Wash
-          </button>
-          <button
-            onClick={() => setMobileTab('shop')}
-            className={`py-2 text-xs font-semibold rounded-lg transition-all ${
-              mobileTab === 'shop'
-                ? 'bg-[#291316] text-[#E32636] border border-[#E32636]/40'
-                : 'text-gray-400 hover:text-white'
-            }`}
-          >
-            Tienda
-          </button>
-          <button
-            onClick={() => setMobileTab('barber')}
-            className={`py-2 text-xs font-semibold rounded-lg transition-all ${
-              mobileTab === 'barber'
-                ? 'bg-[#282110] text-[#F5C542] border border-[#F5C542]/40'
-                : 'text-gray-400 hover:text-white'
-            }`}
-          >
-            Barbería
-          </button>
-        </div>
+
 
         {/* Selected Experience Card */}
         <div className="relative rounded-2xl overflow-hidden border border-white/10 bg-[#0d1219] shadow-2xl min-h-[520px] flex flex-col justify-end p-6">
@@ -404,7 +372,7 @@ export const HeroTriptych: React.FC = () => {
                   className="h-24 w-auto object-contain mb-3 drop-shadow-2xl"
                 />
                 <h3 className="text-sm font-semibold tracking-wider text-[#F5F5F5] uppercase mb-4">
-                  Tu vehículo, como nuevo
+                  Tu vehÃ­culo, como nuevo
                 </h3>
                 <div className="grid grid-cols-3 gap-2 w-full mb-6">
                   <div className="flex flex-col items-center py-2 px-1 rounded-lg bg-[#111318]/80 border border-white/[0.06]">
@@ -417,16 +385,16 @@ export const HeroTriptych: React.FC = () => {
                   </div>
                   <div className="flex flex-col items-center py-2 px-1 rounded-lg bg-[#111318]/80 border border-white/[0.06]">
                     <ShieldCheck className="w-3.5 h-3.5 text-[#20BFFF] mb-1" />
-                    <span className="text-[10px] text-gray-200">Protección</span>
+                    <span className="text-[10px] text-gray-200">ProtecciÃ³n</span>
                   </div>
                 </div>
                 <Link
                   href="/carwash"
                   className="w-full py-3.5 rounded-xl border border-[#20BFFF] bg-[#20BFFF] text-[#08090B] font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2"
                 >
-                  <Calendar className="w-4 h-4" />
+                  <Calendar className="icon-sm" />
                   <span>Reservar Lavado</span>
-                  <ArrowRight className="w-4 h-4" />
+                  <ArrowRight className="icon-sm" />
                 </Link>
               </div>
             </>
@@ -472,9 +440,9 @@ export const HeroTriptych: React.FC = () => {
                   href="/tienda"
                   className="w-full py-3.5 rounded-xl border border-[#E32636] bg-[#E32636] text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2"
                 >
-                  <ShoppingBag className="w-4 h-4" />
+                  <ShoppingBag className="icon-sm" />
                   <span>Explorar Tienda</span>
-                  <ArrowRight className="w-4 h-4" />
+                  <ArrowRight className="icon-sm" />
                 </Link>
               </div>
             </>
@@ -498,7 +466,7 @@ export const HeroTriptych: React.FC = () => {
                   className="h-24 w-auto object-contain mb-3 drop-shadow-2xl"
                 />
                 <h3 className="text-sm font-semibold tracking-wider text-[#F5F5F5] uppercase mb-4">
-                  Estilo, precisión y confianza
+                  Estilo, precisiÃ³n y confianza
                 </h3>
                 <div className="grid grid-cols-3 gap-2 w-full mb-6">
                   <div className="flex flex-col items-center py-2 px-1 rounded-lg bg-[#111318]/80 border border-white/[0.06]">
@@ -518,9 +486,9 @@ export const HeroTriptych: React.FC = () => {
                   href="/barberia"
                   className="w-full py-3.5 rounded-xl border border-[#F5C542] bg-[#F5C542] text-[#08090B] font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2"
                 >
-                  <Calendar className="w-4 h-4" />
+                  <Calendar className="icon-sm" />
                   <span>Agendar Turno</span>
-                  <ArrowRight className="w-4 h-4" />
+                  <ArrowRight className="icon-sm" />
                 </Link>
               </div>
             </>
@@ -533,3 +501,4 @@ export const HeroTriptych: React.FC = () => {
     </section>
   );
 };
+

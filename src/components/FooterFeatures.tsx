@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React from 'react';
 import Link from 'next/link';
@@ -14,52 +14,52 @@ export const FooterFeatures: React.FC = () => {
           
           {/* Pillar 1 */}
           <div className="flex items-center gap-3.5">
-            <div className="w-8 h-8 rounded-lg bg-[#111318] border border-white/10 flex items-center justify-center text-[#F5F5F5] shrink-0">
-              <ShieldCheck className="w-4 h-4 stroke-[1.5]" />
+            <div className="icon-lg rounded-lg bg-[#111318] border border-white/10 flex items-center justify-center text-[#F5F5F5] shrink-0">
+              <ShieldCheck className="icon-sm stroke-[1.5]" />
             </div>
             <div>
               <h4 className="text-xs font-semibold text-[#F5F5F5] tracking-wide">
                 Productos y servicios de calidad
               </h4>
               <p className="text-[11px] text-[#A6A8AD] mt-0.5">
-                Tu satisfacción es nuestra prioridad.
+                Tu satisfacciÃ³n es nuestra prioridad.
               </p>
             </div>
           </div>
 
           {/* Pillar 2 */}
           <div className="flex items-center gap-3.5 md:border-l md:border-white/[0.08] md:pl-8">
-            <div className="w-8 h-8 rounded-lg bg-[#111318] border border-white/10 flex items-center justify-center text-[#F5F5F5] shrink-0">
-              <Clock className="w-4 h-4 stroke-[1.5]" />
+            <div className="icon-lg rounded-lg bg-[#111318] border border-white/10 flex items-center justify-center text-[#F5F5F5] shrink-0">
+              <Clock className="icon-sm stroke-[1.5]" />
             </div>
             <div>
               <h4 className="text-xs font-semibold text-[#F5F5F5] tracking-wide">
-                Atención personalizada
+                AtenciÃ³n personalizada
               </h4>
               <p className="text-[11px] text-[#A6A8AD] mt-0.5">
-                Cada cliente es único.
+                Cada cliente es Ãºnico.
               </p>
             </div>
           </div>
 
           {/* Pillar 3: Location */}
           <div className="flex items-center gap-3.5 md:border-l md:border-white/[0.08] md:pl-8">
-            <div className="w-8 h-8 rounded-lg bg-[#111318] border border-white/10 flex items-center justify-center text-[#F5F5F5] shrink-0">
-              <MapPin className="w-4 h-4 stroke-[1.5] text-[#20BFFF]" />
+            <div className="icon-lg rounded-lg bg-[#111318] border border-white/10 flex items-center justify-center text-[#F5F5F5] shrink-0">
+              <MapPin className="icon-sm stroke-[1.5] text-[#20BFFF]" />
             </div>
             <div>
               <h4 className="text-xs font-semibold text-[#F5F5F5] tracking-wide">
-                Pilar, Ñeembucú · Paraguay
+                Pilar, Ã‘eembucÃº Â· Paraguay
               </h4>
               <a
                 href="https://maps.google.com/?q=Conce+Coiffure+Pilar+Paraguay"
                 target="_blank"
                 rel="noreferrer"
                 className="text-[11px] text-gray-400 hover:text-[#20BFFF] transition-colors mt-0.5 inline-flex items-center gap-1 group"
-                title="Abrir ubicación de Conce Coiffure en Google Maps"
+                title="Abrir ubicaciÃ³n de Conce Coiffure en Google Maps"
               >
                 <span>Conce Coiffure</span>
-                <span className="text-[10px] opacity-70 group-hover:translate-x-0.5 transition-transform">↗</span>
+                <span className="text-[10px] opacity-70 group-hover:translate-x-0.5 transition-transform">â†—</span>
               </a>
             </div>
           </div>
@@ -85,7 +85,7 @@ export const FooterFeatures: React.FC = () => {
               className="hover:text-[#20BFFF] transition-colors flex items-center gap-1.5"
               title="TikTok Oficial: Pakova Car Wash"
             >
-              <span className="font-mono font-bold text-xs">♪</span>
+              <span className="font-mono font-bold text-xs">â™ª</span>
               <span className="text-[11px]">Car Wash</span>
             </a>
 
@@ -128,3 +128,4 @@ export const FooterFeatures: React.FC = () => {
     </footer>
   );
 };
+
