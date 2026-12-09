@@ -1,6 +1,6 @@
 ﻿'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useState, useEffect } from 'react';
 import Link from 'next/link';
 import {
   ArrowLeft,
@@ -15,23 +15,56 @@ import {
   ChevronRight,
   ArrowRight,
 } from 'lucide-react';
-import { CARWASH_SERVICES, VEHICLE_TYPES } from '@/data/mockData';
+import { VEHICLE_TYPES } from '@/data/mockData';
 import { CarwashService, VehicleType } from '@/types';
 import { createWhatsAppUrl, formatPrice } from '@/utils/whatsapp';
 import { getStoredCarwashServices, saveCarwashAppointment } from '@/lib/adminStore';
-import { createCarwashAppointment, isSupabaseConfigured } from '@/lib/supabase';
+import {
+  getActiveCarwashServices,
+  isSupabaseConfigured,
+} from '@/lib/supabase';
+import { submitPublicForm } from '@/lib/publicSubmissions';
+import { TurnstileField } from '@/components/TurnstileField';
 
 export default function CarwashPage() {
-  const [services, setServices] = useState<CarwashService[]>(CARWASH_SERVICES);
+  const [services, setServices] = useState<CarwashService[]>([]);
+  const [isServicesLoading, setIsServicesLoading] = useState(true);
+  const [servicesError, setServicesError] = useState(false);
   const [selectedVehicle, setSelectedVehicle] = useState<VehicleType>(VEHICLE_TYPES[0]);
-  const [selectedService, setSelectedService] = useState<CarwashService>(CARWASH_SERVICES[0]);
+  const [selectedService, setSelectedService] = useState<CarwashService | null>(null);
+  const activeService = selectedService ?? services[0] ?? null;
 
   useEffect(() => {
-    const loaded = getStoredCarwashServices();
-    if (loaded && loaded.length > 0) {
-      setServices(loaded);
-      setSelectedService(loaded[0]);
-    }
+    let active = true;
+    const loadServices = async () => {
+      try {
+        const loaded = isSupabaseConfigured
+          ? await getActiveCarwashServices()
+          : getStoredCarwashServices();
+        if (!active) return;
+        setServices(loaded);
+        setSelectedService((current) =>
+          loaded.find((service) => service.id === current?.id) ?? loaded[0] ?? null
+        );
+        setServicesError(false);
+      } catch (error) {
+        console.error('Error al cargar los servicios de Car Wash:', error);
+        if (active) setServicesError(true);
+      } finally {
+        if (active) setIsServicesLoading(false);
+      }
+    };
+    const refreshServices = () => void loadServices();
+    void loadServices();
+    window.addEventListener('focus', refreshServices);
+    window.addEventListener('storage', refreshServices);
+    window.addEventListener('pakova_storage_update', refreshServices);
+    return () => {
+      active = false;
+      window.removeEventListener('focus', refreshServices);
+      window.removeEventListener('storage', refreshServices);
+      window.removeEventListener('pakova_storage_update', refreshServices);
+    };
   }, []);
   const [selectedDate, setSelectedDate] = useState<string>('Hoy, ' + new Date().toLocaleDateString('es-AR', { weekday: 'short', day: 'numeric', month: 'short' }));
   const [selectedTime, setSelectedTime] = useState<string>('14:30');
@@ -59,16 +92,31 @@ export default function CarwashPage() {
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [confirmedId, setConfirmedId] = useState<string | null>(null);
+  const [confirmedWhatsAppUrl, setConfirmedWhatsAppUrl] = useState<string | null>(null);
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+  const handleTurnstileTokenChange = useCallback((token: string) => setTurnstileToken(token), []);
 
-  const basePrice = Math.round(selectedService.basePrice * selectedVehicle.surchargeMultiplier);
+  const basePrice = activeService
+    ? Math.round(activeService.basePrice * selectedVehicle.surchargeMultiplier)
+    : 0;
   const enginePrice = includeEngine ? 35000 : 0;
   const scentPrice = includeScent ? 15000 : 0;
   const totalPrice = basePrice + enginePrice + scentPrice;
 
   const handleBookingSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (confirmedWhatsAppUrl) {
+      window.open(confirmedWhatsAppUrl, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    if (!activeService) return;
     if (!clientName.trim() || !clientPhone.trim()) {
       alert('Por favor completa tu nombre y teléfono para confirmar la reserva.');
+      return;
+    }
+    if (isSupabaseConfigured && !turnstileToken) {
+      alert('Completa la verificación de seguridad antes de continuar.');
       return;
     }
 
@@ -87,7 +135,7 @@ export default function CarwashPage() {
         vehicle_type_id: selectedVehicle.id,
         vehicle_model: vehicleModel.trim() || selectedVehicle.name,
         vehicle_plate: vehiclePlate ? vehiclePlate.trim().toUpperCase() : 'A CONFIRMAR',
-        service_id: selectedService.id,
+        service_id: activeService.id,
         include_engine: includeEngine,
         include_scent: includeScent,
         appointment_date: isoDate,
@@ -97,8 +145,7 @@ export default function CarwashPage() {
         notes: `${selectedDate} | ${notes.trim() || 'Sin notas especiales'}`,
       };
       if (isSupabaseConfigured) {
-        const result = await createCarwashAppointment(appointment);
-        if (!result.success) throw new Error(result.error || 'No se pudo guardar la reserva.');
+        await submitPublicForm('carwash', appointment, turnstileToken);
       } else if (process.env.NODE_ENV === 'production') {
         throw new Error('Las reservas no están disponibles porque falta configurar Supabase.');
       } else {
@@ -117,7 +164,7 @@ export default function CarwashPage() {
 • *Vehículo:* ${vehicleModel.trim() || selectedVehicle.name} (${selectedVehicle.name})
 • *Patente:* ${vehiclePlate ? vehiclePlate.trim().toUpperCase() : 'A confirmar'}
 
-• *Servicio:* ${selectedService.name}
+• *Servicio:* ${activeService.name}
 ${includeEngine ? '• *Extra:* Lavado de Motor a Vapor (+ Gs. 35.000)\n' : ''}${includeScent ? '• *Extra:* Aromatizante Luxury Black Ice (+ Gs. 15.000)\n' : ''}• *Fecha:* ${selectedDate}
 • *Horario:* ${selectedTime} hs
 
@@ -127,12 +174,17 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Car Was
 `.trim();
 
       const url = createWhatsAppUrl(whatsappMessage);
+      setConfirmedWhatsAppUrl(url);
       window.open(url, '_blank');
     } catch (err) {
       console.error('Error al registrar reserva:', err);
       alert('Hubo un inconveniente al registrar el turno, por favor intente nuevamente.');
     } finally {
       setIsSubmitting(false);
+      if (isSupabaseConfigured) {
+        setTurnstileToken('');
+        setTurnstileResetKey((current) => current + 1);
+      }
     }
   };
 
@@ -201,6 +253,20 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Car Was
 
       {/* Main Form Section */}
       <main className="flex-1 max-w-6xl mx-auto w-full px-4 sm:px-6 py-8 sm:py-12">
+        {isServicesLoading ? (
+          <div className="rounded-2xl border border-white/[0.08] bg-[#111318] p-8 text-center text-sm text-gray-400">
+            Cargando servicios de Car Wash...
+          </div>
+        ) : servicesError ? (
+          <div role="alert" className="rounded-2xl border border-red-500/20 bg-red-500/5 p-8 text-center text-sm text-red-300">
+            No se pudieron cargar los servicios. Intenta actualizar la página.
+          </div>
+        ) : services.length === 0 ? (
+          <div role="status" className="rounded-2xl border border-white/[0.08] bg-[#111318] p-8 text-center">
+            <h2 className="text-base font-bold text-white">Por ahora no hay servicios disponibles</h2>
+            <p className="mt-2 text-sm text-gray-400">Estamos actualizando el catálogo de Car Wash. Vuelve pronto.</p>
+          </div>
+        ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           
           {/* Left Column: Interactive Stepper Form (8 cols) */}
@@ -269,7 +335,7 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Car Was
 
               <div className="space-y-3">
                 {services.map((srv) => {
-                  const isSelected = selectedService.id === srv.id;
+                  const isSelected = activeService?.id === srv.id;
                   const price = Math.round(srv.basePrice * selectedVehicle.surchargeMultiplier);
 
                   return (
@@ -506,7 +572,7 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Car Was
                 <div className="flex justify-between py-1 border-b border-white/[0.05]">
                   <span className="text-gray-400">Servicio:</span>
                   <span className="font-semibold text-white text-right">
-                    {selectedService.name}
+                    {activeService?.name}
                   </span>
                 </div>
 
@@ -561,11 +627,21 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Car Was
                 </div>
               )}
 
+              {isSupabaseConfigured && !confirmedId && (
+                <div className="mb-4">
+                  <TurnstileField
+                    key={turnstileResetKey}
+                    action="carwash"
+                    onTokenChange={handleTurnstileTokenChange}
+                  />
+                </div>
+              )}
+
               {/* WHATSAPP CTA BUTTON */}
               <button
                 type="button"
                 onClick={handleBookingSubmit}
-                disabled={isSubmitting}
+                disabled={isSubmitting || (isSupabaseConfigured && !turnstileToken && !confirmedWhatsAppUrl)}
                 className="w-full py-4 px-6 rounded-xl bg-[#20BFFF] hover:bg-[#1bb0ec] disabled:opacity-50 text-[#08090B] font-extrabold text-xs uppercase tracking-wider flex items-center justify-center gap-2.5 transition-all shadow-xl active:scale-95 cursor-pointer"
               >
                 <Phone className="icon-sm stroke-[2.2]" />
@@ -597,6 +673,7 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Car Was
           </div>
 
         </div>
+        )}
       </main>
 
       {/* Compact Footer */}

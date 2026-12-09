@@ -1,5 +1,5 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
-import type { BarberStaff } from '@/types';
+import type { BarberService, BarberStaff, CarwashService } from '@/types';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
@@ -79,6 +79,94 @@ export interface ShopOrderRecord {
   notes?: string;
   created_at?: string;
   items?: ShopOrderItemRecord[];
+}
+
+export async function getActiveCarwashServices(): Promise<CarwashService[]> {
+  if (!supabase) throw new Error('Supabase no está configurado.');
+  const { data, error } = await supabase
+    .from('carwash_services')
+    .select('id, name, description, base_price, duration_minutes, features')
+    .eq('is_active', true)
+    .order('created_at', { ascending: true });
+  if (error) throw error;
+  return (data || []).map((service) => ({
+    id: service.id,
+    name: service.name,
+    description: service.description,
+    basePrice: Number(service.base_price),
+    durationMinutes: Number(service.duration_minutes),
+    features: Array.isArray(service.features) ? service.features : [],
+  }));
+}
+
+export async function saveCarwashServiceToSupabase(service: CarwashService): Promise<void> {
+  const client = await getAdminSupabaseClient();
+  const { error } = await client.from('carwash_services').upsert({
+    id: service.id,
+    name: service.name,
+    description: service.description,
+    base_price: service.basePrice,
+    duration_minutes: service.durationMinutes,
+    features: service.features,
+    is_active: true,
+  });
+  if (error) throw error;
+}
+
+export async function deactivateCarwashServiceInSupabase(id: string): Promise<void> {
+  const client = await getAdminSupabaseClient();
+  const { data, error } = await client
+    .from('carwash_services')
+    .update({ is_active: false })
+    .eq('id', id)
+    .select('id')
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error('No se encontró el servicio de Car Wash para desactivarlo.');
+}
+
+export async function getActiveBarberServices(): Promise<BarberService[]> {
+  if (!supabase) throw new Error('Supabase no está configurado.');
+  const { data, error } = await supabase
+    .from('barber_services')
+    .select('id, name, description, price, duration_minutes, category')
+    .eq('is_active', true)
+    .order('created_at', { ascending: true });
+  if (error) throw error;
+  return (data || []).map((service) => ({
+    id: service.id,
+    name: service.name,
+    description: service.description,
+    price: Number(service.price),
+    durationMinutes: Number(service.duration_minutes),
+    category: service.category as BarberService['category'],
+  }));
+}
+
+export async function saveBarberServiceToSupabase(service: BarberService): Promise<void> {
+  const client = await getAdminSupabaseClient();
+  const { error } = await client.from('barber_services').upsert({
+    id: service.id,
+    name: service.name,
+    description: service.description,
+    price: service.price,
+    duration_minutes: service.durationMinutes,
+    category: service.category,
+    is_active: true,
+  });
+  if (error) throw error;
+}
+
+export async function deactivateBarberServiceInSupabase(id: string): Promise<void> {
+  const client = await getAdminSupabaseClient();
+  const { data, error } = await client
+    .from('barber_services')
+    .update({ is_active: false })
+    .eq('id', id)
+    .select('id')
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error('No se encontró el servicio de barbería para desactivarlo.');
 }
 
 export async function getBarberBookingSettings(): Promise<BarberBookingSettingsRecord> {

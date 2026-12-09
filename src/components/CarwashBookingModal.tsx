@@ -5,6 +5,8 @@ import { X, Car, Calendar as CalendarIcon, Clock, ShieldCheck, CheckCircle2, Che
 import { CARWASH_SERVICES, VEHICLE_TYPES } from '@/data/mockData';
 import { CarwashService, VehicleType, BookingAppointment } from '@/types';
 import { createWhatsAppUrl } from '@/utils/whatsapp';
+import { getStoredCarwashServices } from '@/lib/adminStore';
+import { getActiveCarwashServices, isSupabaseConfigured } from '@/lib/supabase';
 
 interface CarwashBookingModalProps {
   isOpen: boolean;
@@ -18,6 +20,9 @@ export const CarwashBookingModal: React.FC<CarwashBookingModalProps> = ({
   onBookingConfirmed,
 }) => {
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
+  const [services, setServices] = useState<CarwashService[]>([]);
+  const [isServicesLoading, setIsServicesLoading] = useState(true);
+  const [servicesError, setServicesError] = useState(false);
   const [selectedVehicle, setSelectedVehicle] = useState<VehicleType>(VEHICLE_TYPES[0]);
   const [selectedService, setSelectedService] = useState<CarwashService>(CARWASH_SERVICES[0]);
   const [selectedDate, setSelectedDate] = useState<string>('Hoy, ' + new Date().toLocaleDateString('es-AR', { weekday: 'short', day: 'numeric', month: 'short' }));
@@ -27,6 +32,32 @@ export const CarwashBookingModal: React.FC<CarwashBookingModalProps> = ({
   const [vehicleModel, setVehicleModel] = useState<string>('');
   const [vehiclePlate, setVehiclePlate] = useState<string>('');
   const [confirmedBooking, setConfirmedBooking] = useState<BookingAppointment | null>(null);
+
+  React.useEffect(() => {
+    if (!isOpen) return;
+    let active = true;
+    setIsServicesLoading(true);
+    const loadServices = async () => {
+      try {
+        const loaded = isSupabaseConfigured
+          ? await getActiveCarwashServices()
+          : getStoredCarwashServices();
+        if (!active) return;
+        setServices(loaded);
+        if (loaded.length > 0) setSelectedService(loaded[0]);
+        setServicesError(false);
+      } catch (error) {
+        console.error('Error al cargar servicios de Car Wash:', error);
+        if (active) setServicesError(true);
+      } finally {
+        if (active) setIsServicesLoading(false);
+      }
+    };
+    void loadServices();
+    return () => {
+      active = false;
+    };
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -44,7 +75,7 @@ export const CarwashBookingModal: React.FC<CarwashBookingModalProps> = ({
 
   const handleConfirm = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!clientName || !clientPhone) return;
+    if (services.length === 0 || !clientName || !clientPhone) return;
 
     const newBooking: BookingAppointment = {
       id: 'PAK-CW-' + Math.floor(1000 + Math.random() * 9000),
@@ -156,6 +187,15 @@ export const CarwashBookingModal: React.FC<CarwashBookingModalProps> = ({
                 </button>
               </div>
             </div>
+          ) : isServicesLoading ? (
+            <p className="py-12 text-center text-sm text-gray-400">Cargando servicios de Car Wash...</p>
+          ) : servicesError ? (
+            <p role="alert" className="py-12 text-center text-sm text-red-300">No se pudieron cargar los servicios. Intenta actualizar.</p>
+          ) : services.length === 0 ? (
+            <div role="status" className="py-12 text-center">
+              <h4 className="text-base font-bold text-white">Por ahora no hay servicios disponibles</h4>
+              <p className="mt-2 text-sm text-gray-400">Vuelve pronto para reservar en Pakova Car Wash.</p>
+            </div>
           ) : (
             <>
               {/* Stepper Progress */}
@@ -236,7 +276,7 @@ export const CarwashBookingModal: React.FC<CarwashBookingModalProps> = ({
                 <div className="space-y-3">
                   <h4 className="text-sm font-semibold text-gray-200">Elige el nivel de lavado o detailing:</h4>
                   <div className="space-y-3">
-                    {CARWASH_SERVICES.map((srv) => {
+                    {services.map((srv) => {
                       const price = Math.round(srv.basePrice * selectedVehicle.surchargeMultiplier);
                       return (
                         <div

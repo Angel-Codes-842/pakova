@@ -187,21 +187,24 @@ CREATE POLICY "Administradores gestionan barberos"
   USING ((auth.jwt() -> 'app_metadata' ->> 'role') = 'admin')
   WITH CHECK ((auth.jwt() -> 'app_metadata' ->> 'role') = 'admin');
 CREATE POLICY "Productos de Tienda visibles públicamente" ON public.shop_products FOR SELECT USING (in_stock = true);
+DROP POLICY IF EXISTS "Administradores gestionan servicios Car Wash" ON public.carwash_services;
+CREATE POLICY "Administradores gestionan servicios Car Wash"
+  ON public.carwash_services FOR ALL TO authenticated
+  USING ((auth.jwt() -> 'app_metadata' ->> 'role') = 'admin')
+  WITH CHECK ((auth.jwt() -> 'app_metadata' ->> 'role') = 'admin');
+DROP POLICY IF EXISTS "Administradores gestionan servicios Barbería" ON public.barber_services;
+CREATE POLICY "Administradores gestionan servicios Barbería"
+  ON public.barber_services FOR ALL TO authenticated
+  USING ((auth.jwt() -> 'app_metadata' ->> 'role') = 'admin')
+  WITH CHECK ((auth.jwt() -> 'app_metadata' ->> 'role') = 'admin');
 
 GRANT SELECT ON public.barber_booking_settings TO anon, authenticated;
 GRANT UPDATE ON public.barber_booking_settings TO authenticated;
 GRANT SELECT ON public.barber_staff TO anon, authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.barber_staff TO authenticated;
-
--- Políticas de Creación Pública (Los clientes pueden reservar y comprar)
-CREATE POLICY "Clientes pueden agendar Car Wash"
-  ON public.carwash_appointments FOR INSERT TO anon, authenticated WITH CHECK (true);
-CREATE POLICY "Clientes pueden agendar Barbería"
-  ON public.barber_appointments FOR INSERT TO anon, authenticated WITH CHECK (true);
-CREATE POLICY "Clientes pueden crear pedidos"
-  ON public.shop_orders FOR INSERT TO anon, authenticated WITH CHECK (true);
-CREATE POLICY "Clientes pueden crear items de pedido"
-  ON public.shop_order_items FOR INSERT TO anon, authenticated WITH CHECK (true);
+REVOKE INSERT, UPDATE, DELETE ON public.carwash_services, public.barber_services FROM PUBLIC, anon;
+GRANT SELECT ON public.carwash_services, public.barber_services TO anon, authenticated;
+GRANT INSERT, UPDATE, DELETE ON public.carwash_services, public.barber_services TO authenticated;
 
 -- Solo administradores autenticados pueden consultar o gestionar datos de clientes.
 CREATE POLICY "Administradores gestionan turnos Car Wash"
@@ -233,7 +236,13 @@ GRANT INSERT ON TABLE
   public.barber_appointments,
   public.shop_orders,
   public.shop_order_items
-TO anon, authenticated;
+TO authenticated, service_role;
+REVOKE INSERT ON TABLE
+  public.carwash_appointments,
+  public.barber_appointments,
+  public.shop_orders,
+  public.shop_order_items
+FROM PUBLIC, anon;
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
   public.carwash_appointments,
   public.barber_appointments,

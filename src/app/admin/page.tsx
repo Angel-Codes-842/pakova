@@ -79,6 +79,12 @@ import {
   getShopOrders,
   updateShopOrderStatus,
   deleteShopOrder,
+  getActiveCarwashServices,
+  saveCarwashServiceToSupabase,
+  deactivateCarwashServiceInSupabase,
+  getActiveBarberServices,
+  saveBarberServiceToSupabase,
+  deactivateBarberServiceInSupabase,
   getActiveBarberStaff,
   saveBarberStaffToSupabase,
   deleteBarberStaffFromSupabase,
@@ -140,22 +146,26 @@ export default function AdminDashboardPage() {
   // Load all data
   const reloadData = useCallback(() => {
     setProducts(getStoredProducts());
-    setCwServices(getStoredCarwashServices());
-    setBarberServices(getStoredBarberServices());
     setSettings(getBusinessSettings());
     setClients(getUnifiedClients());
 
     if (isSupabaseConfigured) {
+      setCwServices([]);
+      setBarberServices([]);
       setCwAppointments([]);
       setBarberAppointments([]);
       setShopOrders([]);
       void Promise.all([
+        getActiveCarwashServices(),
+        getActiveBarberServices(),
         getCarwashAppointments(),
         getBarberAppointments(),
         getShopOrders(),
         getActiveBarberStaff(),
       ])
-        .then(([carwashAppointments, barberAppointments, shopOrders, staff]) => {
+        .then(([carwashServices, barberServices, carwashAppointments, barberAppointments, shopOrders, staff]) => {
+          setCwServices(carwashServices);
+          setBarberServices(barberServices);
           setCwAppointments(carwashAppointments);
           setBarberAppointments(barberAppointments);
           setShopOrders(shopOrders);
@@ -168,6 +178,8 @@ export default function AdminDashboardPage() {
     } else {
       setCwAppointments(getStoredCarwashAppointments());
       setBarberStaff(getStoredBarberStaff());
+      setCwServices(getStoredCarwashServices());
+      setBarberServices(getStoredBarberServices());
       setBarberAppointments(getStoredBarberAppointments());
       setShopOrders(getStoredShopOrders());
     }
@@ -981,7 +993,12 @@ export default function AdminDashboardPage() {
               {/* SUBTAB: SERVICIOS CAR WASH */}
               {subTabCarwash === 'servicios' && (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {cwServices.map((srv) => (
+                  {cwServices.length === 0 ? (
+                    <div className="md:col-span-2 rounded-2xl border border-white/[0.08] bg-[#111318] p-8 text-center">
+                      <h3 className="text-sm font-bold text-white">No hay servicios de Car Wash activos</h3>
+                      <p className="mt-2 text-xs text-gray-400">Agrega un servicio cuando quieras volver a aceptar reservas.</p>
+                    </div>
+                  ) : cwServices.map((srv) => (
                     <div
                       key={srv.id}
                       className="p-5 rounded-2xl bg-[#111318] border border-white/[0.08] space-y-3 flex flex-col justify-between"
@@ -1019,9 +1036,19 @@ export default function AdminDashboardPage() {
                             requestConfirmation(
                               '¿Eliminar este servicio?',
                               `Se eliminará "${srv.name}" de los servicios de Car Wash.`,
-                              () => {
-                                deleteCarwashService(srv.id);
-                                showToast('Servicio de Car Wash eliminado');
+                              async () => {
+                                try {
+                                  if (isSupabaseConfigured) {
+                                    await deactivateCarwashServiceInSupabase(srv.id);
+                                    setCwServices((current) => current.filter((service) => service.id !== srv.id));
+                                  } else {
+                                    setCwServices(deleteCarwashService(srv.id));
+                                  }
+                                  showToast('Servicio de Car Wash eliminado');
+                                } catch (error) {
+                                  console.error('Error al eliminar servicio de Car Wash:', error);
+                                  showToast('No se pudo eliminar el servicio de Car Wash', 'error');
+                                }
                               },
                             );
                           }}
@@ -1627,7 +1654,12 @@ export default function AdminDashboardPage() {
               {/* SUBTAB: SERVICIOS BARBERÍA */}
               {subTabBarber === 'servicios' && (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {barberServices.map((bs) => (
+                  {barberServices.length === 0 ? (
+                    <div className="md:col-span-2 rounded-2xl border border-white/[0.08] bg-[#111318] p-8 text-center">
+                      <h3 className="text-sm font-bold text-white">No hay servicios de barbería activos</h3>
+                      <p className="mt-2 text-xs text-gray-400">Agrega un servicio cuando quieras volver a aceptar reservas.</p>
+                    </div>
+                  ) : barberServices.map((bs) => (
                     <div
                       key={bs.id}
                       className="p-5 rounded-2xl bg-[#111318] border border-white/[0.08] space-y-3 flex flex-col justify-between"
@@ -1662,9 +1694,19 @@ export default function AdminDashboardPage() {
                             requestConfirmation(
                               '¿Eliminar este servicio?',
                               `"${bs.name}" dejará de estar disponible para nuevas reservas de barbería.`,
-                              () => {
-                                deleteBarberService(bs.id);
-                                showToast('Servicio de barbería eliminado');
+                              async () => {
+                                try {
+                                  if (isSupabaseConfigured) {
+                                    await deactivateBarberServiceInSupabase(bs.id);
+                                    setBarberServices((current) => current.filter((service) => service.id !== bs.id));
+                                  } else {
+                                    setBarberServices(deleteBarberService(bs.id));
+                                  }
+                                  showToast('Servicio de barbería eliminado');
+                                } catch (error) {
+                                  console.error('Error al eliminar servicio de barbería:', error);
+                                  showToast('No se pudo eliminar el servicio de barbería', 'error');
+                                }
                               },
                             );
                           }}
@@ -2231,7 +2273,7 @@ export default function AdminDashboardPage() {
             </div>
 
             <form
-              onSubmit={(e) => {
+              onSubmit={async (e) => {
                 e.preventDefault();
                 const form = e.currentTarget;
                 const newSrv: CarwashService = {
@@ -2242,9 +2284,19 @@ export default function AdminDashboardPage() {
                   durationMinutes: Number((form.elements.namedItem('duration') as HTMLInputElement).value),
                   features: editingCwService ? editingCwService.features : ['Lavado completo a mano', 'Aspirado integral'],
                 };
-                saveCarwashService(newSrv);
-                setIsCwServiceModalOpen(false);
-                showToast(`Servicio "${newSrv.name}" guardado con éxito`);
+                try {
+                  if (isSupabaseConfigured) {
+                    await saveCarwashServiceToSupabase(newSrv);
+                    setCwServices(await getActiveCarwashServices());
+                  } else {
+                    setCwServices(saveCarwashService(newSrv));
+                  }
+                  setIsCwServiceModalOpen(false);
+                  showToast(`Servicio "${newSrv.name}" guardado con éxito`);
+                } catch (error) {
+                  console.error('Error al guardar servicio de Car Wash:', error);
+                  showToast('No se pudo guardar el servicio de Car Wash', 'error');
+                }
               }}
               className="space-y-3 text-xs"
             >
@@ -2576,7 +2628,7 @@ export default function AdminDashboardPage() {
             </div>
 
             <form
-              onSubmit={(e) => {
+              onSubmit={async (e) => {
                 e.preventDefault();
                 const form = e.currentTarget;
                 const newSrv: BarberService = {
@@ -2587,9 +2639,19 @@ export default function AdminDashboardPage() {
                   durationMinutes: Number((form.elements.namedItem('duration') as HTMLInputElement).value),
                   category: (form.elements.namedItem('category') as HTMLSelectElement).value as any,
                 };
-                saveBarberService(newSrv);
-                setIsBarberServiceModalOpen(false);
-                showToast(`Servicio "${newSrv.name}" guardado con éxito`);
+                try {
+                  if (isSupabaseConfigured) {
+                    await saveBarberServiceToSupabase(newSrv);
+                    setBarberServices(await getActiveBarberServices());
+                  } else {
+                    setBarberServices(saveBarberService(newSrv));
+                  }
+                  setIsBarberServiceModalOpen(false);
+                  showToast(`Servicio "${newSrv.name}" guardado con éxito`);
+                } catch (error) {
+                  console.error('Error al guardar servicio de barbería:', error);
+                  showToast('No se pudo guardar el servicio de barbería', 'error');
+                }
               }}
               className="space-y-3 text-xs"
             >

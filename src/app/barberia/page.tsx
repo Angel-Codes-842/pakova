@@ -1,6 +1,6 @@
 ﻿'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useState, useEffect } from 'react';
 import Link from 'next/link';
 import {
   ArrowLeft,
@@ -8,7 +8,7 @@ import {
   CheckCircle2,
   ArrowRight,
 } from 'lucide-react';
-import { BARBER_SERVICES, BARBER_STAFF } from '@/data/mockData';
+import { BARBER_STAFF } from '@/data/mockData';
 import { BarberService, BarberStaff } from '@/types';
 import { createWhatsAppUrl, formatPrice } from '@/utils/whatsapp';
 import {
@@ -16,24 +16,61 @@ import {
   getStoredBarberStaff,
   saveBarberAppointment,
 } from '@/lib/adminStore';
-import { getActiveBarberStaff, getBarberBookingSettings, isSupabaseConfigured } from '@/lib/supabase';
-import { createBarberAppointment } from '@/lib/supabase';
+import {
+  getActiveBarberServices,
+  getActiveBarberStaff,
+  getBarberBookingSettings,
+  isSupabaseConfigured,
+} from '@/lib/supabase';
+import { submitPublicForm } from '@/lib/publicSubmissions';
+import { TurnstileField } from '@/components/TurnstileField';
 
 export default function BarberiaPage() {
-  const [services, setServices] = useState<BarberService[]>(BARBER_SERVICES);
+  const [services, setServices] = useState<BarberService[]>([]);
+  const [isServicesLoading, setIsServicesLoading] = useState(true);
+  const [servicesError, setServicesError] = useState(false);
   const [staffList, setStaffList] = useState<BarberStaff[]>(BARBER_STAFF);
-  const [selectedService, setSelectedService] = useState<BarberService>(BARBER_SERVICES[0]);
+  const [selectedService, setSelectedService] = useState<BarberService | null>(null);
   const [barber, setBarber] = useState<BarberStaff>(BARBER_STAFF[0]);
+  const activeService = selectedService ?? services[0] ?? null;
   const [allowStaffSelection, setAllowStaffSelection] = useState(false);
   const canChooseBarber = allowStaffSelection && staffList.length > 1;
 
   useEffect(() => {
-    const loadedServices = getStoredBarberServices();
+    let active = true;
+    const loadServices = async () => {
+      try {
+        const loadedServices = isSupabaseConfigured
+          ? await getActiveBarberServices()
+          : getStoredBarberServices();
+        if (!active) return;
+        setServices(loadedServices);
+        setSelectedService((current) =>
+          loadedServices.find((service) => service.id === current?.id) ?? loadedServices[0] ?? null
+        );
+        setServicesError(false);
+      } catch (error) {
+        console.error('Error al cargar los servicios de barbería:', error);
+        if (active) setServicesError(true);
+      } finally {
+        if (active) setIsServicesLoading(false);
+      }
+    };
+    const refreshServices = () => void loadServices();
+    void loadServices();
+    window.addEventListener('focus', refreshServices);
+    window.addEventListener('storage', refreshServices);
+    window.addEventListener('pakova_storage_update', refreshServices);
+    return () => {
+      active = false;
+      window.removeEventListener('focus', refreshServices);
+      window.removeEventListener('storage', refreshServices);
+      window.removeEventListener('pakova_storage_update', refreshServices);
+    };
+  }, []);
+
+  useEffect(() => {
     const loadedStaff = getStoredBarberStaff();
-    if (loadedServices && loadedServices.length > 0) {
-      setServices(loadedServices);
-      setSelectedService(loadedServices[0]);
-    }
     if (loadedStaff && loadedStaff.length > 0) {
       setStaffList(loadedStaff);
       setBarber(loadedStaff[0]);
@@ -74,11 +111,24 @@ export default function BarberiaPage() {
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [confirmedId, setConfirmedId] = useState<string | null>(null);
+  const [confirmedWhatsAppUrl, setConfirmedWhatsAppUrl] = useState<string | null>(null);
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+  const handleTurnstileTokenChange = useCallback((token: string) => setTurnstileToken(token), []);
 
   const handleBookingSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (confirmedWhatsAppUrl) {
+      window.open(confirmedWhatsAppUrl, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    if (!activeService) return;
     if (!clientName.trim() || !clientPhone.trim()) {
       alert('Por favor ingresa tu Nombre y Teléfono antes de confirmar por WhatsApp.');
+      return;
+    }
+    if (isSupabaseConfigured && !turnstileToken) {
+      alert('Completa la verificación de seguridad antes de continuar.');
       return;
     }
 
@@ -91,17 +141,16 @@ export default function BarberiaPage() {
         id: appointmentId,
         client_name: clientName.trim(),
         client_phone: clientPhone.trim(),
-        service_id: selectedService.id,
+        service_id: activeService.id,
         staff_id: barber.id,
         appointment_date: today,
         appointment_time: selectedTime,
-        price: selectedService.price,
+        price: activeService.price,
         status: 'pendiente' as const,
         notes: `${selectedDate} | Barbero: ${barber.name} | ${styleNotes.trim() || 'Sin notas'}`,
       };
       if (isSupabaseConfigured) {
-        const result = await createBarberAppointment(appointment);
-        if (!result.success) throw new Error(result.error || 'No se pudo guardar el turno.');
+        await submitPublicForm('barberia', appointment, turnstileToken);
       } else if (process.env.NODE_ENV === 'production') {
         throw new Error('Las reservas no están disponibles porque falta configurar Supabase.');
       } else {
@@ -116,24 +165,29 @@ export default function BarberiaPage() {
 -----------------------------------------
 • *Cliente:* ${clientName.trim()}
 • *Teléfono:* ${clientPhone.trim()}
-• *Servicio:* ${selectedService.name} (${selectedService.durationMinutes} min)
+• *Servicio:* ${activeService.name} (${activeService.durationMinutes} min)
 • *Barbero:* ${barber.name}
 
 • *Fecha:* ${selectedDate}
 • *Horario:* ${selectedTime} hs
 
-• *PRECIO:* ${formatPrice(selectedService.price)}
+• *PRECIO:* ${formatPrice(activeService.price)}
 ${styleNotes.trim() ? `• *Estilo / Notas:* ${styleNotes.trim()}\n` : ''}-----------------------------------------
 _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Barber y quiero confirmar el sillón._
 `.trim();
 
       const url = createWhatsAppUrl(whatsappMessage);
+      setConfirmedWhatsAppUrl(url);
       window.open(url, '_blank');
     } catch (err) {
       console.error('Error al registrar turno de barbería:', err);
       alert('Hubo un inconveniente al registrar el turno, por favor intente nuevamente.');
     } finally {
       setIsSubmitting(false);
+      if (isSupabaseConfigured) {
+        setTurnstileToken('');
+        setTurnstileResetKey((current) => current + 1);
+      }
     }
   };
 
@@ -205,6 +259,20 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Barber 
 
       {/* Main Booking Form */}
       <main className="flex-1 max-w-6xl mx-auto w-full px-4 sm:px-6 py-8 sm:py-12">
+        {isServicesLoading ? (
+          <div className="rounded-2xl border border-white/[0.08] bg-[#111318] p-8 text-center text-sm text-gray-400">
+            Cargando servicios de barbería...
+          </div>
+        ) : servicesError ? (
+          <div role="alert" className="rounded-2xl border border-red-500/20 bg-red-500/5 p-8 text-center text-sm text-red-300">
+            No se pudieron cargar los servicios. Intenta actualizar la página.
+          </div>
+        ) : services.length === 0 ? (
+          <div role="status" className="rounded-2xl border border-white/[0.08] bg-[#111318] p-8 text-center">
+            <h2 className="text-base font-bold text-white">Por ahora no hay servicios disponibles</h2>
+            <p className="mt-2 text-sm text-gray-400">Estamos actualizando el catálogo de barbería. Vuelve pronto.</p>
+          </div>
+        ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           
           {/* Left Column: Form Steps (7-8 cols) */}
@@ -223,7 +291,7 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Barber 
 
               <div className="space-y-3">
                 {services.map((srv) => {
-                  const isSelected = selectedService.id === srv.id;
+                  const isSelected = activeService?.id === srv.id;
                   return (
                     <div
                       key={srv.id}
@@ -409,7 +477,7 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Barber 
                 <div className="flex justify-between py-1 border-b border-white/[0.05]">
                   <span className="text-gray-400">Servicio:</span>
                   <span className="font-semibold text-white text-right">
-                    {selectedService.name}
+                    {activeService?.name}
                   </span>
                 </div>
 
@@ -429,13 +497,13 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Barber 
 
                 <div className="flex justify-between py-1 border-b border-white/[0.05]">
                   <span className="text-gray-400">Duración estimada:</span>
-                  <span className="text-gray-300 text-right">{selectedService.durationMinutes} minutos</span>
+                  <span className="text-gray-300 text-right">{activeService?.durationMinutes} minutos</span>
                 </div>
 
                 <div className="flex justify-between items-baseline pt-3">
                   <span className="text-sm font-bold text-gray-300">Total a Pagar en Local:</span>
                   <span className="text-xl font-extrabold text-[#F5C542]">
-                    {formatPrice(selectedService.price)}
+                    {formatPrice(activeService?.price ?? 0)}
                   </span>
                 </div>
               </div>
@@ -453,11 +521,21 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Barber 
                 </div>
               )}
 
+              {isSupabaseConfigured && !confirmedId && (
+                <div className="mb-4">
+                  <TurnstileField
+                    key={turnstileResetKey}
+                    action="barberia"
+                    onTokenChange={handleTurnstileTokenChange}
+                  />
+                </div>
+              )}
+
               {/* WHATSAPP CTA BUTTON */}
               <button
                 type="button"
                 onClick={handleBookingSubmit}
-                disabled={isSubmitting}
+                disabled={isSubmitting || (isSupabaseConfigured && !turnstileToken && !confirmedWhatsAppUrl)}
                 className="w-full py-4 px-6 rounded-xl bg-[#F5C542] hover:bg-[#e0b236] disabled:opacity-50 text-[#08090B] font-extrabold text-xs uppercase tracking-wider flex items-center justify-center gap-2.5 transition-all shadow-xl active:scale-95 cursor-pointer"
               >
                 <Phone className="icon-sm stroke-[2.2]" />
@@ -485,6 +563,7 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Barber 
           </div>
 
         </div>
+        )}
       </main>
 
       {/* Compact Footer */}

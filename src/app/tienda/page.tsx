@@ -1,6 +1,6 @@
 ﻿'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useState, useEffect } from 'react';
 import Link from 'next/link';
 import {
   ArrowLeft,
@@ -22,7 +22,9 @@ import { STORE_PRODUCTS } from '@/data/mockData';
 import { CartItem, Product } from '@/types';
 import { createWhatsAppUrl, formatPrice } from '@/utils/whatsapp';
 import { getStoredProducts, saveShopOrder } from '@/lib/adminStore';
-import { createShopOrder, isSupabaseConfigured } from '@/lib/supabase';
+import { isSupabaseConfigured } from '@/lib/supabase';
+import { submitPublicForm } from '@/lib/publicSubmissions';
+import { TurnstileField } from '@/components/TurnstileField';
 
 export default function TiendaPage() {
   const [products, setProducts] = useState<Product[]>(STORE_PRODUCTS);
@@ -114,9 +116,17 @@ export default function TiendaPage() {
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [confirmedOrderId, setConfirmedOrderId] = useState<string | null>(null);
+  const [confirmedWhatsAppUrl, setConfirmedWhatsAppUrl] = useState<string | null>(null);
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+  const handleTurnstileTokenChange = useCallback((token: string) => setTurnstileToken(token), []);
 
   const handleCheckoutSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (confirmedWhatsAppUrl) {
+      window.open(confirmedWhatsAppUrl, '_blank', 'noopener,noreferrer');
+      return;
+    }
     if (cartItems.length === 0) {
       alert('Tu carrito está vacío. Agrega productos antes de finalizar.');
       return;
@@ -127,6 +137,10 @@ export default function TiendaPage() {
     }
     if (deliveryType === 'envio' && !clientAddress.trim()) {
       alert('Por favor ingresa tu dirección de entrega para el envío a domicilio.');
+      return;
+    }
+    if (isSupabaseConfigured && !turnstileToken) {
+      alert('Completa la verificación de seguridad antes de continuar.');
       return;
     }
 
@@ -156,8 +170,11 @@ export default function TiendaPage() {
         notes: clientNotes.trim() || undefined,
       };
       if (isSupabaseConfigured) {
-        const result = await createShopOrder(order, orderItemsToSave);
-        if (!result.success) throw new Error(result.error || 'No se pudo guardar el pedido.');
+        await submitPublicForm(
+          'tienda',
+          { ...order, items: orderItemsToSave },
+          turnstileToken
+        );
       } else if (process.env.NODE_ENV === 'production') {
         throw new Error('Los pedidos no están disponibles porque falta configurar Supabase.');
       } else {
@@ -198,12 +215,17 @@ _Hola! Acabo de registrar el pedido #${orderId} en la web de Telephone Shop y qu
 `.trim();
 
       const url = createWhatsAppUrl(whatsappMessage);
+      setConfirmedWhatsAppUrl(url);
       window.open(url, '_blank');
     } catch (err) {
       console.error('Error al registrar pedido:', err);
       alert('Hubo un inconveniente al registrar el pedido, por favor intente nuevamente.');
     } finally {
       setIsSubmitting(false);
+      if (isSupabaseConfigured) {
+        setTurnstileToken('');
+        setTurnstileResetKey((current) => current + 1);
+      }
     }
   };
 
@@ -625,10 +647,18 @@ _Hola! Acabo de registrar el pedido #${orderId} en la web de Telephone Shop y qu
                     </div>
                   )}
 
+                  {isSupabaseConfigured && !confirmedOrderId && (
+                    <TurnstileField
+                      key={turnstileResetKey}
+                      action="tienda"
+                      onTokenChange={handleTurnstileTokenChange}
+                    />
+                  )}
+
                   <button
                     type="button"
                     onClick={handleCheckoutSubmit}
-                    disabled={isSubmitting}
+                    disabled={isSubmitting || (isSupabaseConfigured && !turnstileToken && !confirmedWhatsAppUrl)}
                     className="w-full py-3.5 px-4 rounded-xl bg-[#E32636] hover:bg-[#d02030] disabled:opacity-50 text-white font-extrabold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all shadow-lg shadow-[#E32636]/20 active:scale-95 cursor-pointer"
                   >
                     <Phone className="icon-sm stroke-[2.2]" />

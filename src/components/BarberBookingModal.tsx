@@ -5,7 +5,13 @@ import { X, Scissors, CheckCircle2, ChevronRight, Phone } from 'lucide-react';
 import { BARBER_SERVICES, BARBER_STAFF } from '@/data/mockData';
 import { BarberService, BarberStaff, BookingAppointment } from '@/types';
 import { createWhatsAppUrl } from '@/utils/whatsapp';
-import { getActiveBarberStaff, getBarberBookingSettings, isSupabaseConfigured } from '@/lib/supabase';
+import { getStoredBarberServices } from '@/lib/adminStore';
+import {
+  getActiveBarberServices,
+  getActiveBarberStaff,
+  getBarberBookingSettings,
+  isSupabaseConfigured,
+} from '@/lib/supabase';
 
 interface BarberBookingModalProps {
   isOpen: boolean;
@@ -19,6 +25,9 @@ export const BarberBookingModal: React.FC<BarberBookingModalProps> = ({
   onBookingConfirmed,
 }) => {
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
+  const [services, setServices] = useState<BarberService[]>([]);
+  const [isServicesLoading, setIsServicesLoading] = useState(true);
+  const [servicesError, setServicesError] = useState(false);
   const [selectedService, setSelectedService] = useState<BarberService>(BARBER_SERVICES[0]);
   const [staffList, setStaffList] = useState<BarberStaff[]>(BARBER_STAFF);
   const [selectedStaff, setSelectedStaff] = useState<BarberStaff>(BARBER_STAFF[0]);
@@ -32,6 +41,32 @@ export const BarberBookingModal: React.FC<BarberBookingModalProps> = ({
   const showStaffSelection = allowStaffSelection && staffList.length > 1;
   const dateStep = showStaffSelection ? 3 : 2;
   const detailsStep = showStaffSelection ? 4 : 3;
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let active = true;
+    setIsServicesLoading(true);
+    const loadServices = async () => {
+      try {
+        const loaded = isSupabaseConfigured
+          ? await getActiveBarberServices()
+          : getStoredBarberServices();
+        if (!active) return;
+        setServices(loaded);
+        if (loaded.length > 0) setSelectedService(loaded[0]);
+        setServicesError(false);
+      } catch (error) {
+        console.error('Error al cargar servicios de barbería:', error);
+        if (active) setServicesError(true);
+      } finally {
+        if (active) setIsServicesLoading(false);
+      }
+    };
+    void loadServices();
+    return () => {
+      active = false;
+    };
+  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen || !isSupabaseConfigured) return;
@@ -63,7 +98,7 @@ export const BarberBookingModal: React.FC<BarberBookingModalProps> = ({
 
   const handleConfirm = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!clientName || !clientPhone) return;
+    if (services.length === 0 || !clientName || !clientPhone) return;
 
     const newBooking: BookingAppointment = {
       id: 'PAK-B-' + Math.floor(1000 + Math.random() * 9000),
@@ -167,6 +202,15 @@ export const BarberBookingModal: React.FC<BarberBookingModalProps> = ({
                 </button>
               </div>
             </div>
+          ) : isServicesLoading ? (
+            <p className="py-12 text-center text-sm text-gray-400">Cargando servicios de barbería...</p>
+          ) : servicesError ? (
+            <p role="alert" className="py-12 text-center text-sm text-red-300">No se pudieron cargar los servicios. Intenta actualizar.</p>
+          ) : services.length === 0 ? (
+            <div role="status" className="py-12 text-center">
+              <h4 className="text-base font-bold text-white">Por ahora no hay servicios disponibles</h4>
+              <p className="mt-2 text-sm text-gray-400">Vuelve pronto para reservar en Pakova Barber.</p>
+            </div>
           ) : (
             <>
               {/* Stepper Progress */}
@@ -209,7 +253,7 @@ export const BarberBookingModal: React.FC<BarberBookingModalProps> = ({
                 <div className="space-y-3">
                   <h4 className="text-sm font-semibold text-gray-200">Elige tu servicio de barbería:</h4>
                   <div className="space-y-2.5">
-                    {BARBER_SERVICES.map((srv) => (
+                    {services.map((srv) => (
                       <div
                         key={srv.id}
                         onClick={() => setSelectedService(srv)}
