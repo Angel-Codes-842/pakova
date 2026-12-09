@@ -1,9 +1,11 @@
 ﻿'use client';
 
-import React, { useState } from 'react';
-import { X, Calendar as CalendarIcon, Clock, Scissors, User, CheckCircle2, ChevronRight, Phone } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { X, Scissors, CheckCircle2, ChevronRight, Phone } from 'lucide-react';
 import { BARBER_SERVICES, BARBER_STAFF } from '@/data/mockData';
 import { BarberService, BarberStaff, BookingAppointment } from '@/types';
+import { createWhatsAppUrl } from '@/utils/whatsapp';
+import { getActiveBarberStaff, getBarberBookingSettings, isSupabaseConfigured } from '@/lib/supabase';
 
 interface BarberBookingModalProps {
   isOpen: boolean;
@@ -18,21 +20,43 @@ export const BarberBookingModal: React.FC<BarberBookingModalProps> = ({
 }) => {
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [selectedService, setSelectedService] = useState<BarberService>(BARBER_SERVICES[0]);
-  const [selectedStaff, setSelectedStaff] = useState<BarberStaff | null>(BARBER_STAFF[0]);
+  const [staffList, setStaffList] = useState<BarberStaff[]>(BARBER_STAFF);
+  const [selectedStaff, setSelectedStaff] = useState<BarberStaff>(BARBER_STAFF[0]);
+  const [allowStaffSelection, setAllowStaffSelection] = useState(false);
   const [selectedDate, setSelectedDate] = useState<string>('Hoy, ' + new Date().toLocaleDateString('es-AR', { weekday: 'short', day: 'numeric', month: 'short' }));
   const [selectedTime, setSelectedTime] = useState<string>('15:00');
   const [clientName, setClientName] = useState<string>('');
   const [clientPhone, setClientPhone] = useState<string>('');
   const [confirmedBooking, setConfirmedBooking] = useState<BookingAppointment | null>(null);
 
+  const showStaffSelection = allowStaffSelection && staffList.length > 1;
+  const dateStep = showStaffSelection ? 3 : 2;
+  const detailsStep = showStaffSelection ? 4 : 3;
+
+  useEffect(() => {
+    if (!isOpen || !isSupabaseConfigured) return;
+
+    void getActiveBarberStaff()
+      .then((activeStaff) => {
+        if (activeStaff.length > 0) {
+          setStaffList(activeStaff);
+          setSelectedStaff(activeStaff[0]);
+        }
+      })
+      .catch((error) => console.error('Error al cargar barberos:', error));
+    void getBarberBookingSettings()
+      .then((settings) => setAllowStaffSelection(settings.allow_client_staff_selection))
+      .catch((error) => console.error('Error al cargar ajustes de barbería:', error));
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
   const dates = [
     { label: 'Hoy', value: 'Hoy, 27 Oct' },
-    { label: 'MaÃ±ana', value: 'MaÃ±ana, 28 Oct' },
+    { label: 'Mañana', value: 'Mañana, 28 Oct' },
     { label: 'Jueves', value: 'Jueves, 29 Oct' },
     { label: 'Viernes', value: 'Viernes, 30 Oct' },
-    { label: 'SÃ¡bado', value: 'SÃ¡bado, 31 Oct' },
+    { label: 'Sábado', value: 'Sábado, 31 Oct' },
   ];
 
   const times = ['10:00', '11:00', '12:30', '14:00', '15:00', '16:00', '17:30', '19:00', '20:00'];
@@ -45,7 +69,7 @@ export const BarberBookingModal: React.FC<BarberBookingModalProps> = ({
       id: 'PAK-B-' + Math.floor(1000 + Math.random() * 9000),
       serviceType: 'barberia',
       serviceName: selectedService.name,
-      staffName: selectedStaff ? selectedStaff.name : 'Cualquiera disponible',
+      staffName: selectedStaff.name,
       clientName,
       clientPhone,
       date: selectedDate,
@@ -95,14 +119,14 @@ export const BarberBookingModal: React.FC<BarberBookingModalProps> = ({
               <div className="w-16 h-16 rounded-full bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400 mb-4 animate-bounce">
                 <CheckCircle2 className="icon-lg" />
               </div>
-              <h4 className="text-2xl font-bold text-white mb-2">Â¡Turno Agendado con Ã‰xito!</h4>
+              <h4 className="text-2xl font-bold text-white mb-2">¡Turno Agendado con Éxito!</h4>
               <p className="text-sm text-gray-400 max-w-md mb-6">
-                Te esperamos en <strong className="text-white">Pakova Barber</strong>. Te hemos reservado el sillÃ³n y preparado tu lugar exclusivo.
+                Te esperamos en <strong className="text-white">Pakova Barber</strong>. Te hemos reservado el sillón y preparado tu lugar exclusivo.
               </p>
 
               <div className="w-full max-w-md p-4 rounded-2xl bg-black/40 border border-white/10 text-left space-y-2 text-xs mb-6">
                 <div className="flex justify-between py-1 border-b border-white/5">
-                  <span className="text-gray-400">CÃ³digo de Turno:</span>
+                  <span className="text-gray-400">Código de Turno:</span>
                   <span className="font-mono font-bold text-amber-400">{confirmedBooking.id}</span>
                 </div>
                 <div className="flex justify-between py-1 border-b border-white/5">
@@ -125,7 +149,9 @@ export const BarberBookingModal: React.FC<BarberBookingModalProps> = ({
 
               <div className="flex flex-col sm:flex-row gap-3 w-full max-w-md">
                 <a
-                  href={`https://wa.me/5491112345678?text=Hola%20Pakova!%20Acabo%20de%20agendar%20mi%20turno%20${confirmedBooking.id}%20para%20${confirmedBooking.serviceName}%20el%20${confirmedBooking.date}%20a%20las%20${confirmedBooking.time}%20hs.`}
+                  href={createWhatsAppUrl(
+                    `Hola Pakova! Acabo de agendar mi turno ${confirmedBooking.id} para ${confirmedBooking.serviceName} el ${confirmedBooking.date} a las ${confirmedBooking.time} hs.`
+                  )}
                   target="_blank"
                   rel="noreferrer"
                   className="flex-1 py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs flex items-center justify-center gap-2 transition-all shadow-lg shadow-emerald-900/30"
@@ -152,32 +178,36 @@ export const BarberBookingModal: React.FC<BarberBookingModalProps> = ({
                   1. Servicio
                 </button>
                 <ChevronRight className="w-3.5 h-3.5 text-gray-600" />
+                {showStaffSelection && (
+                  <>
+                    <button
+                      onClick={() => setStep(2)}
+                      className={`font-semibold ${step >= 2 ? 'text-amber-400' : 'text-gray-500'}`}
+                    >
+                      2. Barbero
+                    </button>
+                    <ChevronRight className="w-3.5 h-3.5 text-gray-600" />
+                  </>
+                )}
                 <button
-                  onClick={() => setStep(2)}
-                  className={`font-semibold ${step >= 2 ? 'text-amber-400' : 'text-gray-500'}`}
+                  onClick={() => setStep(dateStep)}
+                  className={`font-semibold ${step >= dateStep ? 'text-amber-400' : 'text-gray-500'}`}
                 >
-                  2. Profesional
+                  {showStaffSelection ? '3' : '2'}. Horario
                 </button>
                 <ChevronRight className="w-3.5 h-3.5 text-gray-600" />
                 <button
-                  onClick={() => setStep(3)}
-                  className={`font-semibold ${step >= 3 ? 'text-amber-400' : 'text-gray-500'}`}
+                  onClick={() => setStep(detailsStep)}
+                  className={`font-semibold ${step >= detailsStep ? 'text-amber-400' : 'text-gray-500'}`}
                 >
-                  3. Horario
-                </button>
-                <ChevronRight className="w-3.5 h-3.5 text-gray-600" />
-                <button
-                  onClick={() => setStep(4)}
-                  className={`font-semibold ${step >= 4 ? 'text-amber-400' : 'text-gray-500'}`}
-                >
-                  4. Tus Datos
+                  {showStaffSelection ? '4' : '3'}. Tus Datos
                 </button>
               </div>
 
               {/* Step 1: Select Service */}
               {step === 1 && (
                 <div className="space-y-3">
-                  <h4 className="text-sm font-semibold text-gray-200">Elige tu servicio de barberÃ­a:</h4>
+                  <h4 className="text-sm font-semibold text-gray-200">Elige tu servicio de barbería:</h4>
                   <div className="space-y-2.5">
                     {BARBER_SERVICES.map((srv) => (
                       <div
@@ -211,36 +241,33 @@ export const BarberBookingModal: React.FC<BarberBookingModalProps> = ({
                       onClick={() => setStep(2)}
                       className="px-6 py-2.5 rounded-xl bg-amber-400 text-black font-bold text-xs uppercase tracking-wider hover:bg-amber-300 transition-all shadow-md shadow-amber-500/20"
                     >
-                      Continuar a Barbero
+                      Continuar a Fecha & Hora
                     </button>
                   </div>
                 </div>
               )}
 
-              {/* Step 2: Select Staff */}
-              {step === 2 && (
+              {showStaffSelection && step === 2 && (
                 <div className="space-y-4">
-                  <h4 className="text-sm font-semibold text-gray-200">Elige tu barbero de confianza:</h4>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    {BARBER_STAFF.map((staff) => (
-                      <div
+                  <h4 className="text-sm font-semibold text-gray-200">Elige tu barbero:</h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {staffList.map((staff) => (
+                      <button
                         key={staff.id}
+                        type="button"
                         onClick={() => setSelectedStaff(staff)}
-                        className={`p-4 rounded-2xl border transition-all cursor-pointer flex flex-col items-center text-center ${
-                          selectedStaff?.id === staff.id
-                            ? 'bg-amber-500/10 border-amber-500/80 shadow-[0_0_15px_rgba(229,169,60,0.2)]'
+                        aria-pressed={selectedStaff.id === staff.id}
+                        className={`p-4 rounded-2xl border transition-all flex items-center gap-3 text-left ${
+                          selectedStaff.id === staff.id
+                            ? 'bg-amber-500/10 border-amber-500/80'
                             : 'bg-white/[0.02] border-white/5 hover:border-white/20'
                         }`}
                       >
-                        <img
-                          src={staff.avatar}
-                          alt={staff.name}
-                          className="w-16 h-16 rounded-full object-cover border-2 border-amber-500/40 mb-3"
-                        />
-                        <h5 className="font-bold text-sm text-white">{staff.name}</h5>
-                        <p className="text-[11px] text-gray-400 mt-0.5">{staff.role}</p>
-                        <span className="text-[10px] text-amber-400 mt-2 font-semibold">â˜… {staff.rating} (Excelente)</span>
-                      </div>
+                        <span>
+                          <span className="block font-bold text-sm text-white">{staff.name}</span>
+                          <span className="block text-[11px] text-gray-400">{staff.role}</span>
+                        </span>
+                      </button>
                     ))}
                   </div>
                   <div className="pt-4 flex justify-between">
@@ -248,11 +275,11 @@ export const BarberBookingModal: React.FC<BarberBookingModalProps> = ({
                       onClick={() => setStep(1)}
                       className="px-4 py-2 text-xs text-gray-400 hover:text-white"
                     >
-                      AtrÃ¡s
+                      Atrás
                     </button>
                     <button
                       onClick={() => setStep(3)}
-                      className="px-6 py-2.5 rounded-xl bg-amber-400 text-black font-bold text-xs uppercase tracking-wider hover:bg-amber-300 transition-all shadow-md shadow-amber-500/20"
+                      className="px-6 py-2.5 rounded-xl bg-amber-400 text-black font-bold text-xs uppercase tracking-wider"
                     >
                       Continuar a Fecha & Hora
                     </button>
@@ -260,11 +287,11 @@ export const BarberBookingModal: React.FC<BarberBookingModalProps> = ({
                 </div>
               )}
 
-              {/* Step 3: Select Date & Time */}
-              {step === 3 && (
+              {/* Date & Time */}
+              {step === dateStep && (
                 <div className="space-y-4">
                   <div>
-                    <h4 className="text-sm font-semibold text-gray-200 mb-2.5">1. Selecciona el DÃ­a:</h4>
+                    <h4 className="text-sm font-semibold text-gray-200 mb-2.5">1. Selecciona el Día:</h4>
                     <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                       {dates.map((d) => (
                         <button
@@ -305,13 +332,13 @@ export const BarberBookingModal: React.FC<BarberBookingModalProps> = ({
 
                   <div className="pt-4 flex justify-between">
                     <button
-                      onClick={() => setStep(2)}
+                      onClick={() => setStep(showStaffSelection ? 2 : 1)}
                       className="px-4 py-2 text-xs text-gray-400 hover:text-white"
                     >
-                      AtrÃ¡s
+                      Atrás
                     </button>
                     <button
-                      onClick={() => setStep(4)}
+                      onClick={() => setStep(detailsStep)}
                       className="px-6 py-2.5 rounded-xl bg-amber-400 text-black font-bold text-xs uppercase tracking-wider hover:bg-amber-300 transition-all shadow-md shadow-amber-500/20"
                     >
                       Continuar a Tus Datos
@@ -320,11 +347,11 @@ export const BarberBookingModal: React.FC<BarberBookingModalProps> = ({
                 </div>
               )}
 
-              {/* Step 4: Contact details & confirmation */}
-              {step === 4 && (
+              {/* Step 3: Contact details & confirmation */}
+              {step === detailsStep && (
                 <form onSubmit={handleConfirm} className="space-y-4">
                   <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200">
-                    Resumen: <strong>{selectedService.name}</strong> con <strong>{selectedStaff?.name}</strong> el <strong>{selectedDate} a las {selectedTime} hs</strong> (${selectedService.price.toLocaleString('es-AR')})
+                    Resumen: <strong>{selectedService.name}</strong> con <strong>{selectedStaff.name}</strong> el <strong>{selectedDate} a las {selectedTime} hs</strong> (${selectedService.price.toLocaleString('es-AR')})
                   </div>
 
                   <div>
@@ -340,7 +367,7 @@ export const BarberBookingModal: React.FC<BarberBookingModalProps> = ({
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-gray-300 mb-1">TelÃ©fono / WhatsApp *</label>
+                    <label className="block text-xs font-semibold text-gray-300 mb-1">Teléfono / WhatsApp *</label>
                     <input
                       type="tel"
                       required
@@ -355,10 +382,10 @@ export const BarberBookingModal: React.FC<BarberBookingModalProps> = ({
                   <div className="pt-4 flex justify-between items-center">
                     <button
                       type="button"
-                      onClick={() => setStep(3)}
+                      onClick={() => setStep(dateStep)}
                       className="px-4 py-2 text-xs text-gray-400 hover:text-white"
                     >
-                      AtrÃ¡s
+                      Atrás
                     </button>
                     <button
                       type="submit"

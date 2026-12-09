@@ -10,7 +10,6 @@ import { ShopCatalogModal } from '@/components/ShopCatalogModal';
 import { CartDrawer } from '@/components/CartDrawer';
 import { UnifiedProfileModal } from '@/components/UnifiedProfileModal';
 import { AboutModal } from '@/components/AboutModal';
-import { PWAInstallBanner } from '@/components/PWAInstallBanner';
 import { BookingAppointment, CartItem, Product } from '@/types';
 import { STORE_PRODUCTS } from '@/data/mockData';
 
@@ -57,7 +56,7 @@ export default function HomePage() {
             id: 'PAK-B-1089',
             serviceType: 'barberia',
             serviceName: 'Corte Moderno / Fade',
-            staffName: 'Lucas "Blade"',
+            staffName: 'Alan Forneron(Pakova)',
             clientName: 'Cliente Ejemplo',
             clientPhone: '+54 9 11 5555-1234',
             date: 'Hoy, 27 Oct',
@@ -153,9 +152,6 @@ export default function HomePage() {
 
       {/* Footer & Feature Bar */}
       <FooterFeatures />
-
-      {/* PWA Floating Install Prompt */}
-      <PWAInstallBanner />
 
       {/* Modals & Drawers */}
       <BarberBookingModal

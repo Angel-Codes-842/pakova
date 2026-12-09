@@ -74,6 +74,16 @@ CREATE TABLE IF NOT EXISTS public.barber_staff (
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS public.barber_booking_settings (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  allow_client_staff_selection BOOLEAN NOT NULL DEFAULT FALSE,
+  updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+);
+
+INSERT INTO public.barber_booking_settings (id, allow_client_staff_selection)
+VALUES (1, FALSE)
+ON CONFLICT (id) DO NOTHING;
+
 CREATE TABLE IF NOT EXISTS public.barber_services (
   id TEXT PRIMARY KEY DEFAULT ('barber-' || substr(uuid_generate_v4()::text, 1, 8)),
   name TEXT NOT NULL,
@@ -151,6 +161,7 @@ ALTER TABLE public.carwash_vehicle_types ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.carwash_services ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.carwash_appointments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.barber_staff ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.barber_booking_settings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.barber_services ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.barber_appointments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.shop_products ENABLE ROW LEVEL SECURITY;
@@ -162,24 +173,73 @@ CREATE POLICY "Servicios Car Wash visibles públicamente" ON public.carwash_serv
 CREATE POLICY "Vehículos Car Wash visibles públicamente" ON public.carwash_vehicle_types FOR SELECT USING (true);
 CREATE POLICY "Servicios Barbería visibles públicamente" ON public.barber_services FOR SELECT USING (is_active = true);
 CREATE POLICY "Barberos visibles públicamente" ON public.barber_staff FOR SELECT USING (is_active = true);
+DROP POLICY IF EXISTS "Ajustes de barbería visibles públicamente" ON public.barber_booking_settings;
+CREATE POLICY "Ajustes de barbería visibles públicamente"
+  ON public.barber_booking_settings FOR SELECT TO anon, authenticated USING (true);
+DROP POLICY IF EXISTS "Administradores gestionan ajustes de barbería" ON public.barber_booking_settings;
+CREATE POLICY "Administradores gestionan ajustes de barbería"
+  ON public.barber_booking_settings FOR UPDATE TO authenticated
+  USING ((auth.jwt() -> 'app_metadata' ->> 'role') = 'admin')
+  WITH CHECK ((auth.jwt() -> 'app_metadata' ->> 'role') = 'admin');
+DROP POLICY IF EXISTS "Administradores gestionan barberos" ON public.barber_staff;
+CREATE POLICY "Administradores gestionan barberos"
+  ON public.barber_staff FOR ALL TO authenticated
+  USING ((auth.jwt() -> 'app_metadata' ->> 'role') = 'admin')
+  WITH CHECK ((auth.jwt() -> 'app_metadata' ->> 'role') = 'admin');
 CREATE POLICY "Productos de Tienda visibles públicamente" ON public.shop_products FOR SELECT USING (in_stock = true);
 
+GRANT SELECT ON public.barber_booking_settings TO anon, authenticated;
+GRANT UPDATE ON public.barber_booking_settings TO authenticated;
+GRANT SELECT ON public.barber_staff TO anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.barber_staff TO authenticated;
+
 -- Políticas de Creación Pública (Los clientes pueden reservar y comprar)
-CREATE POLICY "Clientes pueden agendar Car Wash" ON public.carwash_appointments FOR INSERT WITH CHECK (true);
-CREATE POLICY "Clientes pueden agendar Barbería" ON public.barber_appointments FOR INSERT WITH CHECK (true);
-CREATE POLICY "Clientes pueden crear pedidos" ON public.shop_orders FOR INSERT WITH CHECK (true);
-CREATE POLICY "Clientes pueden crear items de pedido" ON public.shop_order_items FOR INSERT WITH CHECK (true);
+CREATE POLICY "Clientes pueden agendar Car Wash"
+  ON public.carwash_appointments FOR INSERT TO anon, authenticated WITH CHECK (true);
+CREATE POLICY "Clientes pueden agendar Barbería"
+  ON public.barber_appointments FOR INSERT TO anon, authenticated WITH CHECK (true);
+CREATE POLICY "Clientes pueden crear pedidos"
+  ON public.shop_orders FOR INSERT TO anon, authenticated WITH CHECK (true);
+CREATE POLICY "Clientes pueden crear items de pedido"
+  ON public.shop_order_items FOR INSERT TO anon, authenticated WITH CHECK (true);
 
--- Políticas de Lectura y Actualización para Administración (Admin Panel)
-CREATE POLICY "Gestión de turnos Car Wash" ON public.carwash_appointments FOR SELECT USING (true);
-CREATE POLICY "Actualizar turnos Car Wash" ON public.carwash_appointments FOR UPDATE USING (true);
+-- Solo administradores autenticados pueden consultar o gestionar datos de clientes.
+CREATE POLICY "Administradores gestionan turnos Car Wash"
+  ON public.carwash_appointments FOR ALL TO authenticated
+  USING ((auth.jwt() -> 'app_metadata' ->> 'role') = 'admin')
+  WITH CHECK ((auth.jwt() -> 'app_metadata' ->> 'role') = 'admin');
+CREATE POLICY "Administradores gestionan turnos Barbería"
+  ON public.barber_appointments FOR ALL TO authenticated
+  USING ((auth.jwt() -> 'app_metadata' ->> 'role') = 'admin')
+  WITH CHECK ((auth.jwt() -> 'app_metadata' ->> 'role') = 'admin');
+CREATE POLICY "Administradores gestionan pedidos"
+  ON public.shop_orders FOR ALL TO authenticated
+  USING ((auth.jwt() -> 'app_metadata' ->> 'role') = 'admin')
+  WITH CHECK ((auth.jwt() -> 'app_metadata' ->> 'role') = 'admin');
+CREATE POLICY "Administradores gestionan items de pedido"
+  ON public.shop_order_items FOR ALL TO authenticated
+  USING ((auth.jwt() -> 'app_metadata' ->> 'role') = 'admin')
+  WITH CHECK ((auth.jwt() -> 'app_metadata' ->> 'role') = 'admin');
 
-CREATE POLICY "Gestión de turnos Barbería" ON public.barber_appointments FOR SELECT USING (true);
-CREATE POLICY "Actualizar turnos Barbería" ON public.barber_appointments FOR UPDATE USING (true);
+REVOKE ALL ON TABLE
+  public.carwash_appointments,
+  public.barber_appointments,
+  public.shop_orders,
+  public.shop_order_items
+FROM PUBLIC, anon, authenticated;
 
-CREATE POLICY "Gestión de pedidos Tienda" ON public.shop_orders FOR SELECT USING (true);
-CREATE POLICY "Actualizar pedidos Tienda" ON public.shop_orders FOR UPDATE USING (true);
-CREATE POLICY "Gestión de items de pedidos" ON public.shop_order_items FOR SELECT USING (true);
+GRANT INSERT ON TABLE
+  public.carwash_appointments,
+  public.barber_appointments,
+  public.shop_orders,
+  public.shop_order_items
+TO anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
+  public.carwash_appointments,
+  public.barber_appointments,
+  public.shop_orders,
+  public.shop_order_items
+TO authenticated;
 
 -- -----------------------------------------------------------------------------
 -- 6. DATOS INICIALES (SEED DATA REALISTA DE PAKOVA)
@@ -203,21 +263,32 @@ ON CONFLICT (id) DO NOTHING;
 
 -- Staff de Barberos
 INSERT INTO public.barber_staff (id, name, role, avatar_url, rating) VALUES
-  ('staff-1', 'Lucas "Blade"', 'Master Barber / Especialista en Fades y Textura', 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=300', 4.9),
+  ('staff-1', 'Alan Forneron(Pakova)', 'Master Barber / Especialista en Fades y Textura', 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=300', 4.9),
   ('staff-2', 'Mateo R.', 'Estilista & Especialista en Rituales de Barba', 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&q=80&w=300', 4.8),
   ('staff-3', 'Enzo G.', 'Cortes Clásicos, Navaja y Asesoría de Imagen', 'https://images.unsplash.com/photo-1492562080023-ab3db95bfbce?auto=format&fit=crop&q=80&w=300', 5.0)
 ON CONFLICT (id) DO NOTHING;
 
+UPDATE public.barber_staff SET is_active = FALSE WHERE id IN ('staff-2', 'staff-3');
+
 -- Servicios de Barbería
 INSERT INTO public.barber_services (id, name, description, price, duration_minutes, category) VALUES
-  ('barber-1', 'Corte Moderno / Fade', 'Degradado con máquina y tijera, incluye lavado relajante, peinado y perfilado a navaja.', 6000, 40, 'corte'),
-  ('barber-2', 'Corte Clásico & Tijera', 'Estilo sobrio y tradicional realizado con tijera y navaja respetando la caída natural.', 5500, 35, 'corte'),
-  ('barber-3', 'Perfilado de Barba & Toalla Caliente', 'Ritual de afeitado con aceites esenciales, toallas calientes al vapor y bálsamo.', 4500, 30, 'barba'),
-  ('barber-4', 'Combo VIP: Corte + Barba + Bebida', 'La experiencia completa Pakova con café de especialidad o cerveza de cortesía.', 9500, 60, 'combo'),
-  ('barber-5', 'Tratamiento Facial & Black Mask', 'Limpieza profunda de poros, exfoliación y mascarilla peel-off.', 4000, 25, 'especial')
+  ('b-1', 'Corte Moderno / Fade', 'Degradado con máquina y tijera de alta precisión, incluye lavado relajante, peinado con pomada mate y perfilado a navaja.', 40000, 40, 'corte'),
+  ('b-2', 'Corte Clásico & Tijera', 'Estilo sobrio y tradicional realizado completamente a tijera y navaja, respetando la caída natural del cabello.', 35000, 35, 'corte'),
+  ('b-3', 'Perfilado de Barba & Toalla Caliente', 'Ritual tradicional de afeitado con aceites esenciales, toallas calientes al vapor, masaje facial y bálsamo hidratante.', 30000, 30, 'barba'),
+  ('b-4', 'Combo VIP: Corte + Barba', 'La experiencia completa Pakova: corte personalizado y ritual de barba con toalla caliente.', 65000, 60, 'combo'),
+  ('b-5', 'Tratamiento Facial & Black Mask', 'Limpieza profunda de poros, exfoliación con micropartículas y mascarilla purificante peel-off.', 35000, 25, 'especial'),
+  ('b-6', 'Coloración & Camuflaje de Canas', 'Tratamiento tonalizador sutil para barba o cabello con acabado natural sin efecto teñido artificial.', 50000, 45, 'especial')
 ON CONFLICT (id) DO NOTHING;
 
 -- Productos de Telephone Shop
+INSERT INTO public.shop_products (id, name, category, brand, price, description, image_url, in_stock, is_featured, volume_ml) VALUES
+  ('dec-1', 'Decant 10ml - Bleu de Chanel (Eau de Parfum)', 'decants', 'Chanel', 95000, 'Porción fraccionada de 10ml (~150 atomizaciones) en atomizador de vidrio reforzado recargable.', 'https://images.unsplash.com/photo-1592945403244-b3fbafd7f539?auto=format&fit=crop&q=80&w=700', true, true, '10ml'),
+  ('dec-2', 'Decant 10ml - Dior Sauvage Elixir', 'decants', 'Dior', 115000, 'La bestia de Dior en atomizador de 10ml. Máxima potencia, concentración pura de especias y maderas.', 'https://images.unsplash.com/photo-1594035910387-fea47794261f?auto=format&fit=crop&q=80&w=700', true, true, '10ml'),
+  ('dec-3', 'Decant 5ml - Creed Aventus (Millesime Francia)', 'decants', 'Creed', 135000, 'Decant de 5ml del legendario Aventus, con atomizador de bolsillo y protector metálico.', 'https://images.unsplash.com/photo-1523293182086-7651a899d37f?auto=format&fit=crop&q=80&w=700', true, true, '5ml'),
+  ('dec-4', 'Decant 10ml - Acqua Di Giò Parfum', 'decants', 'Giorgio Armani', 85000, 'Fragancia marina profunda con incienso mineral, fraccionada en frasco atomizador hermético.', 'https://images.unsplash.com/photo-1615397349754-cfa2066a298e?auto=format&fit=crop&q=80&w=700', true, false, '10ml'),
+  ('dec-5', 'Decant 10ml - Tom Ford Tobacco Vanille', 'decants', 'Tom Ford', 145000, 'Edición Private Blend con hojas de tabaco, vainilla dulce y cacao en atomizador de vidrio ámbar.', 'https://images.unsplash.com/photo-1594035910387-fea47794261f?auto=format&fit=crop&q=80&w=700', true, true, '10ml')
+ON CONFLICT (id) DO NOTHING;
+
 INSERT INTO public.shop_products (id, name, category, brand, price, description, image_url, in_stock, is_featured) VALUES
   ('prod-1', 'Bleu de Chanel - Eau de Parfum (100ml)', 'perfumes', 'Chanel', 185000, 'Fragancia aromática y amaderada. Notas de cedro, sándalo y pomelo.', 'https://images.unsplash.com/photo-1523293182086-7651a899d37f?auto=format&fit=crop&q=80&w=700', true, true),
   ('prod-2', 'Dior Sauvage Elixir (60ml)', 'perfumes', 'Dior', 198000, 'Esencia embriagadora con acordes especiados y fondo licoroso de maderas nobles.', 'https://images.unsplash.com/photo-1594035910387-fea47794261f?auto=format&fit=crop&q=80&w=700', true, true),
@@ -230,27 +301,3 @@ INSERT INTO public.shop_products (id, name, category, brand, price, description,
   ('prod-9', 'Aceite Nutritivo para Barba con Gotero (30ml)', 'cuidado', 'Pakova Grooming', 9500, 'Aceite de argán, jojoba y cedro para suavizar e hidratar la barba.', 'https://images.unsplash.com/photo-1608248543803-ba4f8c70ae0b?auto=format&fit=crop&q=80&w=700', true, false),
   ('prod-10', 'Aromatizante Premium Luxury Car Black Ice', 'cuidado', 'Pakova Detail', 8500, 'Difusor de madera noble para habitáculo de auto con aceites de alta duración.', 'https://images.unsplash.com/photo-1615397349754-cfa2066a298e?auto=format&fit=crop&q=80&w=700', true, false)
 ON CONFLICT (id) DO NOTHING;
-
--- Muestra inicial de turnos (Car Wash)
-INSERT INTO public.carwash_appointments (id, client_name, client_phone, vehicle_type_id, vehicle_model, vehicle_plate, service_id, include_engine, include_scent, appointment_date, appointment_time, total_price, status, notes) VALUES
-  ('PAK-CW-2041', 'Facundo Gómez', '5491155443322', 'suv', 'Toyota Hilux GR', 'AF 482 ZZ', 'cw-2', true, false, CURRENT_DATE, '15:30', 30875, 'confirmado', 'Cuidado especial con estribos laterales.'),
-  ('PAK-CW-2042', 'Sofía Martínez', '5491188776655', 'auto', 'Audi A3 Sportback', 'AE 120 XD', 'cw-1', false, true, CURRENT_DATE + INTERVAL '1 day', '11:00', 12500, 'pendiente', 'Aromatizante Black Ice solicitado.')
-ON CONFLICT (id) DO NOTHING;
-
--- Muestra inicial de turnos (Barbería)
-INSERT INTO public.barber_appointments (id, client_name, client_phone, service_id, staff_id, appointment_date, appointment_time, price, status, notes) VALUES
-  ('PAK-B-1089', 'Martín Benítez', '5491144332211', 'barber-4', 'staff-1', CURRENT_DATE, '17:00', 9500, 'confirmado', 'Cliente habitual, fade medio con navaja.'),
-  ('PAK-B-1090', 'Joaquín Cabrera', '5491199887744', 'barber-1', 'staff-2', CURRENT_DATE + INTERVAL '1 day', '14:00', 6000, 'pendiente', 'Degradado en punta y textura.')
-ON CONFLICT (id) DO NOTHING;
-
--- Muestra inicial de pedidos (Telephone Shop)
-INSERT INTO public.shop_orders (id, client_name, client_phone, delivery_type, delivery_address, delivery_cost, subtotal, total, status, notes) VALUES
-  ('PAK-ORD-5012', 'Nicolás Romero', '5491133221100', 'envio', 'Av. del Libertador 4200, Piso 8B, CABA', 3500, 214000, 217500, 'preparando', 'Tocar timbre 8B o llamar antes de subir.'),
-  ('PAK-ORD-5013', 'Valeria Duarte', '5491166778899', 'local', NULL, 0, 38000, 38000, 'confirmado', 'Pasa a retirar por el local por la tarde.')
-ON CONFLICT (id) DO NOTHING;
-
-INSERT INTO public.shop_order_items (order_id, product_id, product_name, quantity, unit_price, subtotal) VALUES
-  ('PAK-ORD-5012', 'prod-1', 'Bleu de Chanel - Eau de Parfum (100ml)', 1, 185000, 185000),
-  ('PAK-ORD-5012', 'prod-5', 'Remera Heavyweight Oversize Noir', 1, 29000, 29000),
-  ('PAK-ORD-5013', 'prod-4', 'Gorra New Era NY Yankees 9FORTY Black', 1, 38000, 38000)
-ON CONFLICT DO NOTHING;

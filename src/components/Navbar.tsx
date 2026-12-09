@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { Menu, X, Instagram } from 'lucide-react';
+import { TikTokIcon } from './TikTokIcon';
 
 interface NavbarProps {
   onOpenAbout: () => void;
@@ -25,18 +26,18 @@ export const Navbar: React.FC<NavbarProps> = ({
   const clickTimerRef = React.useRef<NodeJS.Timeout | null>(null);
   const longPressTimerRef = React.useRef<NodeJS.Timeout | null>(null);
 
-  const triggerAdminBackdoor = () => {
+  const openAdminLogin = () => {
     if (typeof navigator !== 'undefined' && navigator.vibrate) {
       navigator.vibrate([40, 60, 40]);
     }
-    window.dispatchEvent(new Event('pakova_secret_admin_trigger'));
+    window.dispatchEvent(new Event('pakova_admin_login_trigger'));
   };
 
   const handleBrandClick = () => {
     setClickCount((prev) => {
       const next = prev + 1;
       if (next >= 3) {
-        triggerAdminBackdoor();
+        openAdminLogin();
         return 0;
       }
       return next;
@@ -53,7 +54,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   const startLongPress = () => {
     cancelLongPress();
     longPressTimerRef.current = setTimeout(() => {
-      triggerAdminBackdoor();
+      openAdminLogin();
     }, 1600); // 1.6 segundos manteniendo presionado
   };
 
@@ -65,7 +66,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   };
 
   return (
-    <header className="sticky top-0 z-50 w-full bg-[#08090B] border-b border-white/[0.07] px-6 lg:px-12 py-3.5 transition-colors">
+    <header className="sticky top-0 z-50 w-full bg-[#08090B] border-b border-white/[0.07] px-4 sm:px-6 lg:px-12 py-3.5 transition-colors">
       <div className="max-w-[1600px] mx-auto flex items-center justify-between">
         
         {/* Left: Solely the text 'Pakova' (Clean, modern white typography, NO emblems, NO icons) */}
@@ -99,7 +100,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           <div className="relative group py-1">
             <button className="hover:text-white transition-colors flex items-center gap-1.5 focus:outline-none">
               <span>Servicios</span>
-              <span className="text-[10px] opacity-60">â–¾</span>
+              <span className="text-[10px] opacity-60">▾</span>
             </button>
             <div className="absolute left-1/2 -translate-x-1/2 mt-2 w-52 rounded-xl bg-[#111318] border border-white/10 p-2 shadow-2xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 z-50">
               <a
@@ -142,7 +143,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         </nav>
 
         {/* Right: Official Social Media Links & Utility Actions */}
-        <div className="flex items-center gap-5 sm:gap-6 text-sm text-[#A6A8AD]">
+        <div className="flex items-center gap-2 sm:gap-5 text-sm text-[#A6A8AD]">
           
           {/* Social media icons with official destinations */}
           <div className="hidden sm:flex items-center gap-3.5 pr-2">
@@ -162,10 +163,10 @@ export const Navbar: React.FC<NavbarProps> = ({
               href="https://www.tiktok.com/@pakova.car.wash"
               target="_blank"
               rel="noreferrer"
-              className="text-gray-400 hover:text-white transition-colors font-mono font-bold text-xs"
+              className="text-gray-400 hover:text-white transition-colors"
               title="TikTok @pakova.car.wash"
             >
-              â™ª
+              <TikTokIcon className="icon-sm" />
             </a>
             <a
               href="https://www.instagram.com/telephone_.shop/"
@@ -179,7 +180,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
 
           {/* Discreet Actions for Client Turnos & Cart */}
-          <div className="flex items-center gap-2 border-l border-white/10 pl-4">
+          <div className="flex items-center gap-2 border-l border-white/10 pl-2 sm:pl-4">
             {onOpenProfile && (
               <button
                 onClick={onOpenProfile}
@@ -195,7 +196,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 className="relative p-1.5 rounded text-gray-300 hover:text-white hover:bg-white/5 border border-white/10 transition-colors"
                 title="Carrito"
               >
-                <span className="text-xs">ðŸ›’</span>
+                <span className="text-xs">🛒</span>
                 {cartCount > 0 && (
                   <span className="absolute -top-1 -right-1 w-3.5 h-3.5 bg-white text-black text-[9px] font-bold rounded-full flex items-center justify-center">
                     {cartCount}
@@ -209,7 +210,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             className="p-2 md:hidden text-gray-300 hover:text-white min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg hover:bg-white/5 active:scale-95 transition-all"
-            aria-label="MenÃº principal"
+            aria-label="Menú principal"
           >
             {mobileMenuOpen ? <X className="icon-md" /> : <Menu className="icon-md" />}
           </button>
@@ -233,7 +234,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <span className="w-2.5 h-2.5 rounded-full bg-[#20BFFF]"></span>
                 <span className="font-bold text-sm">Pakova Car Wash</span>
               </div>
-              <span className="text-[11px] text-[#20BFFF] font-semibold">Turnos â†—</span>
+              <span className="text-[11px] text-[#20BFFF] font-semibold">Turnos ↗</span>
             </a>
 
             <a
@@ -245,7 +246,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <span className="w-2.5 h-2.5 rounded-full bg-[#E32636]"></span>
                 <span className="font-bold text-sm">Telephone Shop</span>
               </div>
-              <span className="text-[11px] text-[#E32636] font-semibold">Decants & Ropa â†—</span>
+              <span className="text-[11px] text-[#E32636] font-semibold">Decants & Ropa ↗</span>
             </a>
 
             <a
@@ -257,7 +258,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <span className="w-2.5 h-2.5 rounded-full bg-[#F5C542]"></span>
                 <span className="font-bold text-sm">Pakova Barber</span>
               </div>
-              <span className="text-[11px] text-[#F5C542] font-semibold">Cortes & Spa â†—</span>
+              <span className="text-[11px] text-[#F5C542] font-semibold">Cortes & Spa ↗</span>
             </a>
           </div>
 
@@ -292,7 +293,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 rel="noreferrer"
                 className="p-2 rounded-lg bg-white/5 hover:text-white flex items-center gap-1 text-[11px]"
               >
-                <span className="font-mono font-bold">â™ª</span> TikTok
+                <TikTokIcon className="icon-sm" /> TikTok
               </a>
               <a
                 href="https://www.instagram.com/telephone_.shop/"
@@ -320,18 +321,18 @@ export const Navbar: React.FC<NavbarProps> = ({
               rel="noreferrer"
               className="hover:text-[#20BFFF] transition-colors flex items-center gap-1"
             >
-              <span>ðŸ“ Pilar, Ã‘eembucÃº Â· Conce Coiffure</span>
-              <span className="text-[10px]">â†—</span>
+              <span>📍 Pilar, Ñeembucú · Conce Coiffure</span>
+              <span className="text-[10px]">↗</span>
             </a>
             <span
               onClick={() => {
                 setMobileMenuOpen(false);
-                triggerAdminBackdoor();
+                openAdminLogin();
               }}
               className="icon-md rounded-full bg-white/[0.03] active:bg-[#20BFFF]/30 inline-flex items-center justify-center cursor-default text-gray-600"
               title=""
             >
-              Â·
+              ·
             </span>
           </div>
         </div>

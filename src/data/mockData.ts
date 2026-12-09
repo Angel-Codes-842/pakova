@@ -27,8 +27,8 @@ export const BARBER_SERVICES: BarberService[] = [
   },
   {
     id: 'b-4',
-    name: 'Combo VIP: Corte + Barba + Bebida',
-    description: 'La experiencia completa Pakova. Corte personalizado, ritual de barba completo con toalla caliente y café de especialidad o cerveza fría.',
+    name: 'Combo VIP: Corte + Barba',
+    description: 'La experiencia completa Pakova: corte personalizado y ritual de barba con toalla caliente.',
     price: 65000,
     durationMinutes: 60,
     category: 'combo',
@@ -54,24 +54,9 @@ export const BARBER_SERVICES: BarberService[] = [
 export const BARBER_STAFF: BarberStaff[] = [
   {
     id: 'staff-1',
-    name: 'Lucas "Blade"',
+    name: 'Alan Forneron(Pakova)',
     role: 'Master Barber / Especialista en Fades y Textura',
-    avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=300',
     rating: 4.9,
-  },
-  {
-    id: 'staff-2',
-    name: 'Mateo R.',
-    role: 'Estilista & Especialista en Rituales de Barba',
-    avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&q=80&w=300',
-    rating: 4.8,
-  },
-  {
-    id: 'staff-3',
-    name: 'Enzo G.',
-    role: 'Cortes Clásicos, Navaja y Asesoría de Imagen',
-    avatar: 'https://images.unsplash.com/photo-1492562080023-ab3db95bfbce?auto=format&fit=crop&q=80&w=300',
-    rating: 5.0,
   },
 ];
 

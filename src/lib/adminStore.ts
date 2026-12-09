@@ -44,7 +44,7 @@ export interface BusinessSettings {
 
 export const DEFAULT_SETTINGS: BusinessSettings = {
   businessName: 'Pakova',
-  whatsappNumber: '595983000000',
+  whatsappNumber: '595972995266',
   address: 'Pilar, Ñeembucú, Paraguay (Ref: Conce Coiffure)',
   openingHours: 'Lunes a Sábados de 08:00 a 20:00 hs',
   instagramCarwash: 'https://www.tiktok.com/@pakova.car.wash',
@@ -362,7 +362,21 @@ export function deleteCarwashAppointmentLocal(id: string): CarwashAppointmentRec
 // GESTIÓN DE SERVICIOS & STAFF DE BARBERÍA
 // =============================================================================
 export function getStoredBarberServices(): BarberService[] {
-  return readStorage<BarberService[]>(KEYS.BARBER_SERVICES, BARBER_SERVICES);
+  const current = readStorage<BarberService[]>(KEYS.BARBER_SERVICES, BARBER_SERVICES);
+  let changed = false;
+  const updated = current.map((service) => {
+    if (service.id === 'b-4' && service.name === 'Combo VIP: Corte + Barba + Bebida') {
+      changed = true;
+      return {
+        ...service,
+        name: BARBER_SERVICES[3].name,
+        description: BARBER_SERVICES[3].description,
+      };
+    }
+    return service;
+  });
+  if (changed) writeStorage(KEYS.BARBER_SERVICES, updated);
+  return updated;
 }
 
 export function saveBarberService(service: BarberService): BarberService[] {
@@ -389,7 +403,25 @@ export function deleteBarberService(id: string): BarberService[] {
 }
 
 export function getStoredBarberStaff(): BarberStaff[] {
-  return readStorage<BarberStaff[]>(KEYS.BARBER_STAFF, BARBER_STAFF);
+  const current = readStorage<BarberStaff[]>(KEYS.BARBER_STAFF, BARBER_STAFF);
+  let changed = false;
+  const actualStaff = current
+    .filter((staff) => {
+      const shouldKeep = staff.id !== 'staff-2' && staff.id !== 'staff-3';
+      if (!shouldKeep) changed = true;
+      return shouldKeep;
+    })
+    .map((staff) => {
+      if (staff.id === 'staff-1' && staff.name === 'Lucas "Blade"') {
+        changed = true;
+        return { ...staff, name: BARBER_STAFF[0].name };
+      }
+      return staff;
+    });
+  if (changed) {
+    writeStorage(KEYS.BARBER_STAFF, actualStaff);
+  }
+  return actualStaff;
 }
 
 export function saveBarberStaff(staffMember: BarberStaff): BarberStaff[] {
@@ -504,7 +536,13 @@ export function deleteShopOrderLocal(id: string): ShopOrderRecord[] {
 // CONFIGURACIÓN GENERAL DEL NEGOCIO
 // =============================================================================
 export function getBusinessSettings(): BusinessSettings {
-  return readStorage<BusinessSettings>(KEYS.SETTINGS, DEFAULT_SETTINGS);
+  const settings = readStorage<BusinessSettings>(KEYS.SETTINGS, DEFAULT_SETTINGS);
+  if (settings.whatsappNumber === '595983000000') {
+    const updatedSettings = { ...settings, whatsappNumber: DEFAULT_SETTINGS.whatsappNumber };
+    writeStorage(KEYS.SETTINGS, updatedSettings);
+    return updatedSettings;
+  }
+  return settings;
 }
 
 export function saveBusinessSettings(settings: BusinessSettings): BusinessSettings {

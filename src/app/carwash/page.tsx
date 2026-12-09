@@ -19,6 +19,7 @@ import { CARWASH_SERVICES, VEHICLE_TYPES } from '@/data/mockData';
 import { CarwashService, VehicleType } from '@/types';
 import { createWhatsAppUrl, formatPrice } from '@/utils/whatsapp';
 import { getStoredCarwashServices, saveCarwashAppointment } from '@/lib/adminStore';
+import { createCarwashAppointment, isSupabaseConfigured } from '@/lib/supabase';
 
 export default function CarwashPage() {
   const [services, setServices] = useState<CarwashService[]>(CARWASH_SERVICES);
@@ -48,10 +49,10 @@ export default function CarwashPage() {
 
   const dates = [
     { label: 'Hoy', value: 'Hoy, ' + new Date().toLocaleDateString('es-AR', { day: 'numeric', month: 'short' }) },
-    { label: 'MaÃ±ana', value: 'MaÃ±ana, 28 Oct' },
+    { label: 'Mañana', value: 'Mañana, 28 Oct' },
     { label: 'Jueves', value: 'Jueves, 29 Oct' },
     { label: 'Viernes', value: 'Viernes, 30 Oct' },
-    { label: 'SÃ¡bado', value: 'SÃ¡bado, 31 Oct' },
+    { label: 'Sábado', value: 'Sábado, 31 Oct' },
   ];
 
   const times = ['08:30', '10:00', '11:30', '13:00', '14:30', '16:00', '17:30', '19:00'];
@@ -67,7 +68,7 @@ export default function CarwashPage() {
   const handleBookingSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!clientName.trim() || !clientPhone.trim()) {
-      alert('Por favor completa tu nombre y telÃ©fono para confirmar la reserva.');
+      alert('Por favor completa tu nombre y teléfono para confirmar la reserva.');
       return;
     }
 
@@ -79,7 +80,7 @@ export default function CarwashPage() {
     const isoDate = today.toISOString().split('T')[0];
 
     try {
-      saveCarwashAppointment({
+      const appointment = {
         id: appointmentId,
         client_name: clientName.trim(),
         client_phone: clientPhone.trim(),
@@ -92,29 +93,36 @@ export default function CarwashPage() {
         appointment_date: isoDate,
         appointment_time: selectedTime,
         total_price: totalPrice,
-        status: 'pendiente',
+        status: 'pendiente' as const,
         notes: `${selectedDate} | ${notes.trim() || 'Sin notas especiales'}`,
-        created_at: new Date().toISOString(),
-      });
+      };
+      if (isSupabaseConfigured) {
+        const result = await createCarwashAppointment(appointment);
+        if (!result.success) throw new Error(result.error || 'No se pudo guardar la reserva.');
+      } else if (process.env.NODE_ENV === 'production') {
+        throw new Error('Las reservas no están disponibles porque falta configurar Supabase.');
+      } else {
+        saveCarwashAppointment({ ...appointment, created_at: new Date().toISOString() });
+      }
 
       setConfirmedId(appointmentId);
 
       // WhatsApp message with exact Booking ID
       const whatsappMessage = `
-*NUEVA RESERVA â€” PAKOVA CAR WASH* ðŸš—âœ¨
-â€¢ *ID Turno:* #${appointmentId}
+*NUEVA RESERVA — PAKOVA CAR WASH* 🚗✨
+• *ID Turno:* #${appointmentId}
 -----------------------------------------
-â€¢ *Cliente:* ${clientName.trim()}
-â€¢ *TelÃ©fono:* ${clientPhone.trim()}
-â€¢ *VehÃ­culo:* ${vehicleModel.trim() || selectedVehicle.name} (${selectedVehicle.name})
-â€¢ *Patente:* ${vehiclePlate ? vehiclePlate.trim().toUpperCase() : 'A confirmar'}
+• *Cliente:* ${clientName.trim()}
+• *Teléfono:* ${clientPhone.trim()}
+• *Vehículo:* ${vehicleModel.trim() || selectedVehicle.name} (${selectedVehicle.name})
+• *Patente:* ${vehiclePlate ? vehiclePlate.trim().toUpperCase() : 'A confirmar'}
 
-â€¢ *Servicio:* ${selectedService.name}
-${includeEngine ? 'â€¢ *Extra:* Lavado de Motor a Vapor (+ Gs. 35.000)\n' : ''}${includeScent ? 'â€¢ *Extra:* Aromatizante Luxury Black Ice (+ Gs. 15.000)\n' : ''}â€¢ *Fecha:* ${selectedDate}
-â€¢ *Horario:* ${selectedTime} hs
+• *Servicio:* ${selectedService.name}
+${includeEngine ? '• *Extra:* Lavado de Motor a Vapor (+ Gs. 35.000)\n' : ''}${includeScent ? '• *Extra:* Aromatizante Luxury Black Ice (+ Gs. 15.000)\n' : ''}• *Fecha:* ${selectedDate}
+• *Horario:* ${selectedTime} hs
 
-â€¢ *TOTAL ESTIMADO:* ${formatPrice(totalPrice)}
-${notes.trim() ? `â€¢ *Notas:* ${notes.trim()}\n` : ''}-----------------------------------------
+• *TOTAL ESTIMADO:* ${formatPrice(totalPrice)}
+${notes.trim() ? `• *Notas:* ${notes.trim()}\n` : ''}-----------------------------------------
 _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Car Wash y quiero confirmarlo._
 `.trim();
 
@@ -132,19 +140,19 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Car Was
     <div className="min-h-screen bg-[#08090B] text-[#F5F5F5] flex flex-col selection:bg-[#20BFFF] selection:text-black">
       
       {/* Top Navbar */}
-      <header className="sticky top-0 z-40 bg-[#08090B]/95 backdrop-blur-md border-b border-white/[0.08] px-6 lg:px-12 py-3.5">
-        <div className="max-w-6xl mx-auto flex items-center justify-between">
+      <header className="sticky top-0 z-40 bg-[#08090B]/95 backdrop-blur-md border-b border-white/[0.08] px-4 sm:px-6 lg:px-12 py-3.5">
+        <div className="max-w-6xl mx-auto flex items-center justify-between gap-2">
           <Link
             href="/"
-            className="flex items-center gap-2 text-xs font-semibold text-[#A6A8AD] hover:text-white transition-colors group"
+            className="shrink-0 flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs font-semibold text-[#A6A8AD] hover:text-white transition-colors group"
           >
             <ArrowLeft className="icon-sm transition-transform group-hover:-translate-x-1" />
             <span>Volver a Pakova</span>
           </Link>
 
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
             <span className="w-2 h-2 rounded-full bg-[#20BFFF]" />
-            <span className="text-sm font-bold tracking-wider text-white uppercase">
+            <span className="truncate text-[11px] sm:text-sm font-bold tracking-wider text-white uppercase">
               Pakova Car Wash
             </span>
           </div>
@@ -155,18 +163,18 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Car Was
             rel="noreferrer"
             className="text-xs text-gray-400 hover:text-[#20BFFF] transition-colors hidden sm:block"
           >
-            TikTok Oficial â†—
+            TikTok Oficial ↗
           </a>
         </div>
       </header>
 
       {/* Hero Header Banner */}
-      <section className="relative w-full py-12 lg:py-16 px-6 border-b border-white/[0.08] overflow-hidden">
+      <section className="relative w-full py-9 sm:py-12 lg:py-16 px-4 sm:px-6 border-b border-white/[0.08] overflow-hidden">
         <div
           className="absolute inset-0 bg-cover bg-center opacity-30"
           style={{
             backgroundImage: `url('/images/photo-carwash.jpg')`,
-            backgroundPosition: 'center 20%',
+            backgroundPosition: 'center 90%',
           }}
         />
         <div className="absolute inset-0 bg-gradient-to-t from-[#08090B] via-[#08090B]/90 to-transparent" />
@@ -183,10 +191,10 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Car Was
             Reserva de Lavado & Detailing Online
           </span>
           <h1 className="text-2xl sm:text-4xl font-black text-white tracking-tight uppercase mb-2">
-            Tu vehÃ­culo, como nuevo
+            Tu vehículo, como nuevo
           </h1>
           <p className="text-xs sm:text-sm text-[#A6A8AD] max-w-lg leading-relaxed">
-            ElegÃ­ el tipo de vehÃ­culo, seleccionÃ¡ el tratamiento que necesita y confirmÃ¡ tu turno directamente por WhatsApp.
+            Elegí el tipo de vehículo, seleccioná el tratamiento que necesita y confirmá tu turno directamente por WhatsApp.
           </p>
         </div>
       </section>
@@ -205,7 +213,7 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Car Was
                   1
                 </span>
                 <h2 className="text-sm sm:text-base font-bold text-white uppercase tracking-wider">
-                  Tipo de VehÃ­culo
+                  Tipo de Vehículo
                 </h2>
               </div>
 
@@ -236,7 +244,7 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Car Was
                         <div className="text-xs font-bold text-white truncate">{v.name}</div>
                         <div className="text-[11px] text-gray-400 mt-0.5">
                           {v.surchargeMultiplier === 1
-                            ? 'Tarifa estÃ¡ndar'
+                            ? 'Tarifa estándar'
                             : v.surchargeMultiplier > 1
                             ? `+${Math.round((v.surchargeMultiplier - 1) * 100)}% por porte`
                             : '-30% porte reducido'}
@@ -275,13 +283,13 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Car Was
                       }`}
                     >
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
-                        <div className="flex items-center gap-2">
-                          <h3 className="font-bold text-sm sm:text-base text-white">{srv.name}</h3>
-                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/5 border border-white/10 text-gray-300">
+                        <div className="flex min-w-0 items-start sm:items-center gap-2">
+                          <h3 className="min-w-0 font-bold text-sm sm:text-base text-white">{srv.name}</h3>
+                          <span className="shrink-0 whitespace-nowrap text-[10px] px-2 py-0.5 rounded-full bg-white/5 border border-white/10 text-gray-300">
                             ~{srv.durationMinutes} min
                           </span>
                         </div>
-                        <span className="text-base sm:text-lg font-extrabold text-[#20BFFF]">
+                        <span className="self-start sm:self-auto whitespace-nowrap text-base sm:text-lg font-extrabold text-[#20BFFF]">
                           {formatPrice(price)}
                         </span>
                       </div>
@@ -309,8 +317,8 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Car Was
                   Adicionales Opcionales:
                 </span>
                 
-                <label className="flex items-center justify-between p-3 rounded-xl bg-[#08090B]/40 border border-white/[0.05] cursor-pointer hover:border-white/10">
-                  <div className="flex items-center gap-3">
+                <label className="flex items-center justify-between gap-3 p-3 rounded-xl bg-[#08090B]/40 border border-white/[0.05] cursor-pointer hover:border-white/10">
+                  <div className="flex min-w-0 items-center gap-3">
                     <input
                       type="checkbox"
                       checked={includeEngine}
@@ -319,14 +327,14 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Car Was
                     />
                     <div>
                       <span className="text-xs font-semibold text-white block">Lavado de Motor a Vapor Profesional</span>
-                      <span className="text-[11px] text-gray-400">Desengrasado seguro con protecciÃ³n dielÃ©ctrica</span>
+                      <span className="text-[11px] text-gray-400">Desengrasado seguro con protección dieléctrica</span>
                     </div>
                   </div>
-                  <span className="text-xs font-bold text-white">+ $9.000</span>
+                  <span className="shrink-0 whitespace-nowrap text-xs font-bold text-white">+ $9.000</span>
                 </label>
 
-                <label className="flex items-center justify-between p-3 rounded-xl bg-[#08090B]/40 border border-white/[0.05] cursor-pointer hover:border-white/10">
-                  <div className="flex items-center gap-3">
+                <label className="flex items-center justify-between gap-3 p-3 rounded-xl bg-[#08090B]/40 border border-white/[0.05] cursor-pointer hover:border-white/10">
+                  <div className="flex min-w-0 items-center gap-3">
                     <input
                       type="checkbox"
                       checked={includeScent}
@@ -335,10 +343,10 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Car Was
                     />
                     <div>
                       <span className="text-xs font-semibold text-white block">Aromatizante Premium Luxury Black Ice</span>
-                      <span className="text-[11px] text-gray-400">Difusor de madera noble para habitÃ¡culo</span>
+                      <span className="text-[11px] text-gray-400">Difusor de madera noble para habitáculo</span>
                     </div>
                   </div>
-                  <span className="text-xs font-bold text-white">+ $4.500</span>
+                  <span className="shrink-0 whitespace-nowrap text-xs font-bold text-white">+ $4.500</span>
                 </label>
               </div>
             </section>
@@ -350,20 +358,20 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Car Was
                   3
                 </span>
                 <h2 className="text-sm sm:text-base font-bold text-white uppercase tracking-wider">
-                  DÃ­a y Horario
+                  Día y Horario
                 </h2>
               </div>
 
               {/* Day Selection */}
               <div className="mb-4">
-                <span className="text-xs font-semibold text-gray-300 block mb-2">Selecciona el dÃ­a:</span>
+                <span className="text-xs font-semibold text-gray-300 block mb-2">Selecciona el día:</span>
                 <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                   {dates.map((d) => (
                     <button
                       key={d.value}
                       type="button"
                       onClick={() => setSelectedDate(d.value)}
-                      className={`p-2.5 rounded-xl text-xs font-medium border text-center transition-all ${
+                      className={`min-h-11 p-2.5 rounded-xl text-xs font-medium border text-center transition-all ${
                         selectedDate === d.value
                           ? 'bg-[#20BFFF] text-[#08090B] border-[#20BFFF] font-bold shadow-md'
                           : 'bg-[#08090B]/60 border-white/[0.06] text-gray-300 hover:border-white/20'
@@ -384,7 +392,7 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Car Was
                       key={t}
                       type="button"
                       onClick={() => setSelectedTime(t)}
-                      className={`py-2 px-3 rounded-xl text-xs font-medium border text-center transition-all ${
+                      className={`min-h-11 py-2 px-3 rounded-xl text-xs font-medium border text-center transition-all ${
                         selectedTime === t
                           ? 'bg-[#20BFFF] text-[#08090B] border-[#20BFFF] font-bold shadow-md'
                           : 'bg-[#08090B]/60 border-white/[0.06] text-gray-300 hover:border-white/20'
@@ -404,7 +412,7 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Car Was
                   4
                 </span>
                 <h2 className="text-sm sm:text-base font-bold text-white uppercase tracking-wider">
-                  Datos del VehÃ­culo y de Contacto
+                  Datos del Vehículo y de Contacto
                 </h2>
               </div>
 
@@ -416,7 +424,7 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Car Was
                   <input
                     type="text"
                     required
-                    placeholder="Ej: NicolÃ¡s GÃ³mez"
+                    placeholder="Ej: Nicolás Gómez"
                     value={clientName}
                     onChange={(e) => setClientName(e.target.value)}
                     className="w-full px-4 py-2.5 rounded-xl bg-[#08090B] border border-white/10 text-white text-xs focus:outline-none focus:border-[#20BFFF]"
@@ -425,7 +433,7 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Car Was
 
                 <div>
                   <label className="block text-xs font-semibold text-gray-300 mb-1.5">
-                    TelÃ©fono / WhatsApp *
+                    Teléfono / WhatsApp *
                   </label>
                   <input
                     type="tel"
@@ -439,7 +447,7 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Car Was
 
                 <div>
                   <label className="block text-xs font-semibold text-gray-300 mb-1.5">
-                    Marca y Modelo del VehÃ­culo
+                    Marca y Modelo del Vehículo
                   </label>
                   <input
                     type="text"
@@ -452,7 +460,7 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Car Was
 
                 <div>
                   <label className="block text-xs font-semibold text-gray-300 mb-1.5">
-                    Patente / MatrÃ­cula
+                    Patente / Matrícula
                   </label>
                   <input
                     type="text"
@@ -470,7 +478,7 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Car Was
                 </label>
                 <input
                   type="text"
-                  placeholder="Ej: Mancha difÃ­cil en asiento trasero / Cuidado con llantas pulidas"
+                  placeholder="Ej: Mancha difícil en asiento trasero / Cuidado con llantas pulidas"
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   className="w-full px-4 py-2.5 rounded-xl bg-[#08090B] border border-white/10 text-white text-xs focus:outline-none focus:border-[#20BFFF]"
@@ -489,7 +497,7 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Car Was
 
               <div className="space-y-3 text-xs mb-6">
                 <div className="flex justify-between py-1 border-b border-white/[0.05]">
-                  <span className="text-gray-400">VehÃ­culo:</span>
+                  <span className="text-gray-400">Vehículo:</span>
                   <span className="font-semibold text-white text-right">
                     {selectedVehicle.name}
                   </span>
@@ -545,10 +553,10 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Car Was
                 <div className="mb-4 p-4 rounded-xl bg-[#20BFFF]/10 border border-[#20BFFF]/30 text-left">
                   <div className="flex items-center gap-2 text-[#20BFFF] font-bold text-xs uppercase mb-1">
                     <CheckCircle2 className="icon-sm" />
-                    <span>Â¡Turno #{confirmedId} registrado!</span>
+                    <span>¡Turno #{confirmedId} registrado!</span>
                   </div>
                   <p className="text-[11px] text-gray-300 leading-relaxed">
-                    Los datos se guardaron en la base de datos y se abriÃ³ WhatsApp para la confirmaciÃ³n directa.
+                    Los datos se guardaron en la base de datos y se abrió WhatsApp para la confirmación directa.
                   </p>
                 </div>
               )}
@@ -572,7 +580,7 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Car Was
               </button>
 
               <p className="text-[11px] text-gray-500 text-center mt-3 leading-relaxed">
-                Al hacer clic se abrirÃ¡ un chat directo de WhatsApp con los datos cargados para coordinar la entrega.
+                Al hacer clic se abrirá un chat directo de WhatsApp con los datos cargados para coordinar la entrega.
               </p>
 
               <div className="mt-6 pt-5 border-t border-white/[0.08] space-y-2 text-[11px] text-gray-400">
@@ -582,7 +590,7 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Car Was
                 </div>
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="w-3.5 h-3.5 text-[#20BFFF] shrink-0" />
-                  <span>LlegÃ¡ 5 minutos antes para el chequeo del vehÃ­culo.</span>
+                  <span>Llegá 5 minutos antes para el chequeo del vehículo.</span>
                 </div>
               </div>
             </div>
@@ -593,7 +601,7 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Car Was
 
       {/* Compact Footer */}
       <footer className="w-full bg-[#08090B] border-t border-white/[0.08] py-6 px-6 text-center text-xs text-gray-500">
-        <p>Pakova Car Wash Â· Tu vehÃ­culo, como nuevo. Â© {new Date().getFullYear()}</p>
+        <p>Pakova Car Wash · Tu vehículo, como nuevo. © {new Date().getFullYear()}</p>
       </footer>
 
     </div>

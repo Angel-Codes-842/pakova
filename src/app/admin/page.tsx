@@ -1,6 +1,6 @@
 ﻿'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import {
   ArrowLeft,
@@ -30,17 +30,15 @@ import {
   DollarSign,
   TrendingUp,
   LogOut,
-  Lock,
   User,
 } from 'lucide-react';
 import {
   getAdminSession,
   logoutAdmin,
-  getStoredCredentials,
-  updateStoredCredentials,
   AdminSession,
 } from '@/lib/auth';
 import { AdminLoginView } from '@/components/AdminLoginView';
+import { BarberBookingSettings } from '@/components/BarberBookingSettings';
 import {
   getStoredProducts,
   saveProduct,
@@ -49,9 +47,6 @@ import {
   saveCarwashService,
   deleteCarwashService,
   getStoredCarwashAppointments,
-  saveCarwashAppointment,
-  updateCarwashStatusLocal,
-  deleteCarwashAppointmentLocal,
   getStoredBarberServices,
   saveBarberService,
   deleteBarberService,
@@ -59,13 +54,7 @@ import {
   saveBarberStaff,
   deleteBarberStaff,
   getStoredBarberAppointments,
-  saveBarberAppointment,
-  updateBarberStatusLocal,
-  deleteBarberAppointmentLocal,
   getStoredShopOrders,
-  saveShopOrder,
-  updateShopOrderStatusLocal,
-  deleteShopOrderLocal,
   getBusinessSettings,
   saveBusinessSettings,
   getUnifiedClients,
@@ -77,6 +66,22 @@ import {
   CarwashAppointmentRecord,
   BarberAppointmentRecord,
   ShopOrderRecord,
+  isSupabaseConfigured,
+  supabase,
+  getCarwashAppointments,
+  createCarwashAppointment,
+  updateCarwashStatus,
+  deleteCarwashAppointment,
+  getBarberAppointments,
+  createBarberAppointment,
+  updateBarberStatus,
+  deleteBarberAppointment,
+  getShopOrders,
+  updateShopOrderStatus,
+  deleteShopOrder,
+  getActiveBarberStaff,
+  saveBarberStaffToSupabase,
+  deleteBarberStaffFromSupabase,
 } from '@/lib/supabase';
 import { Product, CarwashService, BarberService, BarberStaff } from '@/types';
 import { formatPrice } from '@/utils/whatsapp';
@@ -98,13 +103,28 @@ export default function AdminDashboardPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState<string>('todos');
 
-  // Notification Toast
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  // Notification and confirmation dialogs
+  const [toastMessage, setToastMessage] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+  const [pendingConfirmation, setPendingConfirmation] = useState<{
+    title: string;
+    description: string;
+    confirmLabel: string;
+    onConfirm: () => void | Promise<void>;
+  } | null>(null);
 
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3500);
-  };
+  const showToast = useCallback((message: string, type: 'success' | 'error' = 'success') => {
+    setToastMessage({ message, type });
+    window.setTimeout(() => setToastMessage(null), 3500);
+  }, []);
+
+  const requestConfirmation = useCallback((
+    title: string,
+    description: string,
+    onConfirm: () => void | Promise<void>,
+    confirmLabel = 'Eliminar',
+  ) => {
+    setPendingConfirmation({ title, description, confirmLabel, onConfirm });
+  }, []);
 
   // State data
   const [products, setProducts] = useState<Product[]>([]);
@@ -117,39 +137,84 @@ export default function AdminDashboardPage() {
   const [settings, setSettings] = useState<BusinessSettings>(getBusinessSettings());
   const [clients, setClients] = useState<UnifiedClient[]>([]);
 
-  // Password & PIN change form state
-  const [newAdminPassword, setNewAdminPassword] = useState('');
-  const [newAdminPin, setNewAdminPin] = useState('');
-
   // Load all data
-  const reloadData = () => {
+  const reloadData = useCallback(() => {
     setProducts(getStoredProducts());
     setCwServices(getStoredCarwashServices());
-    setCwAppointments(getStoredCarwashAppointments());
     setBarberServices(getStoredBarberServices());
-    setBarberStaff(getStoredBarberStaff());
-    setBarberAppointments(getStoredBarberAppointments());
-    setShopOrders(getStoredShopOrders());
     setSettings(getBusinessSettings());
     setClients(getUnifiedClients());
-  };
+
+    if (isSupabaseConfigured) {
+      setCwAppointments([]);
+      setBarberAppointments([]);
+      setShopOrders([]);
+      void Promise.all([
+        getCarwashAppointments(),
+        getBarberAppointments(),
+        getShopOrders(),
+        getActiveBarberStaff(),
+      ])
+        .then(([carwashAppointments, barberAppointments, shopOrders, staff]) => {
+          setCwAppointments(carwashAppointments);
+          setBarberAppointments(barberAppointments);
+          setShopOrders(shopOrders);
+          setBarberStaff(staff);
+        })
+        .catch((error) => {
+          console.error('Error al cargar datos de administración desde Supabase:', error);
+          showToast('No se pudieron cargar los datos de Supabase');
+        });
+    } else {
+      setCwAppointments(getStoredCarwashAppointments());
+      setBarberStaff(getStoredBarberStaff());
+      setBarberAppointments(getStoredBarberAppointments());
+      setShopOrders(getStoredShopOrders());
+    }
+  }, [showToast]);
 
   useEffect(() => {
-    setSession(getAdminSession());
-    setCheckingAuth(false);
-    reloadData();
-
     const handleStorageUpdate = () => reloadData();
-    const handleAuthChange = () => setSession(getAdminSession());
-
     window.addEventListener('pakova_storage_update', handleStorageUpdate);
-    window.addEventListener('pakova_auth_change', handleAuthChange);
+    let active = true;
+    let authSubscription: { unsubscribe: () => void } | null = null;
+
+    const refreshAdminSession = () => {
+      void getAdminSession()
+        .then((adminSession) => {
+          if (!active) return;
+          setSession(adminSession);
+          if (adminSession) {
+            reloadData();
+          } else {
+            setCwAppointments([]);
+            setBarberAppointments([]);
+            setShopOrders([]);
+          }
+        })
+        .catch((error) => {
+          console.error('Error al verificar la sesión de administrador:', error);
+          if (active) setSession(null);
+        })
+        .finally(() => {
+          if (active) setCheckingAuth(false);
+        });
+    };
+
+    refreshAdminSession();
+    if (supabase) {
+      const { data } = supabase.auth.onAuthStateChange(() => {
+        window.setTimeout(refreshAdminSession, 0);
+      });
+      authSubscription = data.subscription;
+    }
 
     return () => {
+      active = false;
       window.removeEventListener('pakova_storage_update', handleStorageUpdate);
-      window.removeEventListener('pakova_auth_change', handleAuthChange);
+      authSubscription?.unsubscribe();
     };
-  }, []);
+  }, [reloadData]);
 
   // ===========================================================================
   // MODALS STATE
@@ -165,14 +230,14 @@ export default function AdminDashboardPage() {
   const [isCwServiceModalOpen, setIsCwServiceModalOpen] = useState(false);
   const [editingCwService, setEditingCwService] = useState<CarwashService | null>(null);
 
-  // Modal: Turno BarberÃ­a Manual
+  // Modal: Turno Barbería Manual
   const [isBarberModalOpen, setIsBarberModalOpen] = useState(false);
 
   // Modal: Barbero Staff
   const [isBarberStaffModalOpen, setIsBarberStaffModalOpen] = useState(false);
   const [editingBarberStaff, setEditingBarberStaff] = useState<BarberStaff | null>(null);
 
-  // Modal: Servicio BarberÃ­a
+  // Modal: Servicio Barbería
   const [isBarberServiceModalOpen, setIsBarberServiceModalOpen] = useState(false);
   const [editingBarberService, setEditingBarberService] = useState<BarberService | null>(null);
 
@@ -198,7 +263,7 @@ export default function AdminDashboardPage() {
     barberAppointments.filter((b) => b.status === 'pendiente').length +
     shopOrders.filter((s) => s.status === 'pendiente').length;
 
-  // Guard de autenticaciÃ³n
+  // Guard de autenticación
   if (checkingAuth) {
     return (
       <div className="min-h-screen bg-[#08090B] flex items-center justify-center">
@@ -208,11 +273,9 @@ export default function AdminDashboardPage() {
   }
 
   if (!session) {
-    const isPinVerified = typeof window !== 'undefined' && window.location.search.includes('pin=ok');
     return (
       <AdminLoginView
-        initialStep={isPinVerified ? 'credentials' : 'pin'}
-        onLoginSuccess={() => setSession(getAdminSession())}
+        onLoginSuccess={setSession}
       />
     );
   }
@@ -222,9 +285,65 @@ export default function AdminDashboardPage() {
       
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 px-5 py-3 rounded-xl bg-[#111318] border border-white/20 text-white text-xs font-semibold shadow-2xl flex items-center gap-2.5 animate-bounce">
-          <CheckCircle2 className="icon-sm text-emerald-400" />
-          <span>{toastMessage}</span>
+        <div
+          role={toastMessage.type === 'error' ? 'alert' : 'status'}
+          className={`fixed bottom-6 right-6 z-[70] max-w-[calc(100vw-2rem)] px-5 py-3 rounded-xl bg-[#111318] text-white text-xs font-semibold shadow-2xl flex items-center gap-2.5 ${
+            toastMessage.type === 'error' ? 'border border-red-500/40' : 'border border-emerald-500/30'
+          }`}
+        >
+          {toastMessage.type === 'error'
+            ? <AlertCircle className="icon-sm shrink-0 text-red-400" />
+            : <CheckCircle2 className="icon-sm shrink-0 text-emerald-400" />}
+          <span>{toastMessage.message}</span>
+        </div>
+      )}
+
+      {pendingConfirmation && (
+        <div
+          className="fixed inset-0 z-[60] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+          role="presentation"
+        >
+          <section
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="admin-confirmation-title"
+            aria-describedby="admin-confirmation-description"
+            className="w-full max-w-md rounded-2xl border border-white/10 bg-[#111318] p-6 shadow-2xl"
+          >
+            <div className="flex items-start gap-4">
+              <span className="w-11 h-11 shrink-0 rounded-xl bg-red-500/10 border border-red-500/20 flex items-center justify-center">
+                <AlertCircle className="w-5 h-5 text-red-400" />
+              </span>
+              <div>
+                <h2 id="admin-confirmation-title" className="text-base font-bold text-white">
+                  {pendingConfirmation.title}
+                </h2>
+                <p id="admin-confirmation-description" className="mt-2 text-sm leading-relaxed text-gray-400">
+                  {pendingConfirmation.description}
+                </p>
+              </div>
+            </div>
+            <div className="mt-6 flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setPendingConfirmation(null)}
+                className="px-4 py-2.5 rounded-xl border border-white/10 bg-white/[0.04] text-sm font-semibold text-gray-300 hover:bg-white/[0.08] hover:text-white transition-colors"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const confirmation = pendingConfirmation;
+                  setPendingConfirmation(null);
+                  void confirmation.onConfirm();
+                }}
+                className="px-4 py-2.5 rounded-xl bg-red-500 text-white text-sm font-bold hover:bg-red-400 transition-colors"
+              >
+                {pendingConfirmation.confirmLabel}
+              </button>
+            </div>
+          </section>
         </div>
       )}
 
@@ -243,7 +362,7 @@ export default function AdminDashboardPage() {
             <div className="flex items-center gap-2.5">
               <span className="w-2.5 h-2.5 rounded-full bg-[#20BFFF]" />
               <span className="text-sm font-black tracking-wider text-white uppercase">
-                Panel de AdministraciÃ³n Pakova
+                Panel de Administración Pakova
               </span>
               <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded-full bg-white/[0.06] text-gray-400 border border-white/10 hidden md:inline">
                 Control Total
@@ -270,15 +389,21 @@ export default function AdminDashboardPage() {
 
             <button
               onClick={() => {
-                logoutAdmin();
-                setSession(null);
-                showToast('SesiÃ³n cerrada');
+                void logoutAdmin()
+                  .then(() => {
+                    setSession(null);
+                    showToast('Sesión cerrada');
+                  })
+                  .catch((error) => {
+                    console.error('Error al cerrar sesión:', error);
+                    showToast('No se pudo cerrar la sesión');
+                  });
               }}
               className="px-3 py-1.5 rounded-xl bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-xs text-red-400 font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
-              title="Cerrar SesiÃ³n"
+              title="Cerrar Sesión"
             >
               <LogOut className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Cerrar SesiÃ³n</span>
+              <span className="hidden sm:inline">Cerrar Sesión</span>
             </button>
           </div>
         </div>
@@ -288,14 +413,14 @@ export default function AdminDashboardPage() {
       <div className="flex-1 max-w-[1700px] w-full mx-auto flex flex-col md:flex-row">
         
         {/* SIDEBAR NAVIGATION */}
-        <aside className="w-full md:w-64 border-b md:border-b-0 md:border-r border-white/[0.08] bg-[#08090B] p-4 shrink-0 space-y-1">
-          <div className="text-[10px] font-bold uppercase tracking-wider text-gray-500 px-3 py-2">
-            MÃ³dulos de GestiÃ³n
+        <aside className="w-full md:w-64 border-b md:border-b-0 md:border-r border-white/[0.08] bg-[#08090B] p-2 sm:p-4 shrink-0 flex md:block gap-1 md:space-y-1 overflow-x-auto md:overflow-visible scrollbar-none">
+          <div className="hidden md:block text-[10px] font-bold uppercase tracking-wider text-gray-500 px-3 py-2">
+            Módulos de Gestión
           </div>
 
           <button
             onClick={() => setActiveSection('resumen')}
-            className={`w-full px-3 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider flex items-center gap-3 transition-all text-left ${
+            className={`w-auto md:w-full shrink-0 px-3 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider flex items-center gap-2 md:gap-3 transition-all text-left whitespace-nowrap ${
               activeSection === 'resumen'
                 ? 'bg-white text-black shadow-lg'
                 : 'text-gray-400 hover:text-white hover:bg-white/[0.04]'
@@ -307,13 +432,13 @@ export default function AdminDashboardPage() {
 
           <button
             onClick={() => setActiveSection('carwash')}
-            className={`w-full px-3 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider flex items-center justify-between gap-3 transition-all text-left ${
+            className={`w-auto md:w-full shrink-0 px-3 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider flex items-center justify-between gap-2 md:gap-3 transition-all text-left whitespace-nowrap ${
               activeSection === 'carwash'
                 ? 'bg-[#20BFFF] text-[#08090B] shadow-lg'
                 : 'text-gray-400 hover:text-white hover:bg-white/[0.04]'
             }`}
           >
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2 md:gap-3">
               <Car className="icon-sm" />
               <span>Car Wash</span>
             </div>
@@ -324,13 +449,13 @@ export default function AdminDashboardPage() {
 
           <button
             onClick={() => setActiveSection('tienda')}
-            className={`w-full px-3 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider flex items-center justify-between gap-3 transition-all text-left ${
+            className={`w-auto md:w-full shrink-0 px-3 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider flex items-center justify-between gap-2 md:gap-3 transition-all text-left whitespace-nowrap ${
               activeSection === 'tienda'
                 ? 'bg-[#E32636] text-white shadow-lg'
                 : 'text-gray-400 hover:text-white hover:bg-white/[0.04]'
             }`}
           >
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2 md:gap-3">
               <ShoppingBag className="icon-sm" />
               <span>Telephone Shop</span>
             </div>
@@ -341,13 +466,13 @@ export default function AdminDashboardPage() {
 
           <button
             onClick={() => setActiveSection('barber')}
-            className={`w-full px-3 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider flex items-center justify-between gap-3 transition-all text-left ${
+            className={`w-auto md:w-full shrink-0 px-3 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider flex items-center justify-between gap-2 md:gap-3 transition-all text-left whitespace-nowrap ${
               activeSection === 'barber'
                 ? 'bg-[#F5C542] text-[#08090B] shadow-lg'
                 : 'text-gray-400 hover:text-white hover:bg-white/[0.04]'
             }`}
           >
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2 md:gap-3">
               <Scissors className="icon-sm" />
               <span>Pakova Barber</span>
             </div>
@@ -356,17 +481,17 @@ export default function AdminDashboardPage() {
             </span>
           </button>
 
-          <div className="pt-3 border-t border-white/[0.06] my-2" />
+          <div className="hidden md:block pt-3 border-t border-white/[0.06] my-2" />
 
           <button
             onClick={() => setActiveSection('clientes')}
-            className={`w-full px-3 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider flex items-center justify-between gap-3 transition-all text-left ${
+            className={`w-auto md:w-full shrink-0 px-3 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider flex items-center justify-between gap-2 md:gap-3 transition-all text-left whitespace-nowrap ${
               activeSection === 'clientes'
                 ? 'bg-white/20 text-white'
                 : 'text-gray-400 hover:text-white hover:bg-white/[0.04]'
             }`}
           >
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2 md:gap-3">
               <Users className="icon-sm" />
               <span>Clientes Unificados</span>
             </div>
@@ -377,7 +502,7 @@ export default function AdminDashboardPage() {
 
           <button
             onClick={() => setActiveSection('ajustes')}
-            className={`w-full px-3 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider flex items-center gap-3 transition-all text-left ${
+            className={`w-auto md:w-full shrink-0 px-3 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider flex items-center gap-2 md:gap-3 transition-all text-left whitespace-nowrap ${
               activeSection === 'ajustes'
                 ? 'bg-white/20 text-white'
                 : 'text-gray-400 hover:text-white hover:bg-white/[0.04]'
@@ -401,7 +526,7 @@ export default function AdminDashboardPage() {
                   Resumen Global de Operaciones
                 </h1>
                 <p className="text-xs text-gray-400">
-                  MÃ©tricas consolidadas de los 3 negocios de Pakova en tiempo real.
+                  Métricas consolidadas de los 3 negocios de Pakova en tiempo real.
                 </p>
               </div>
 
@@ -410,7 +535,7 @@ export default function AdminDashboardPage() {
                 <div className="p-5 rounded-2xl bg-[#111318] border border-white/[0.08]">
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400">
-                      Total FacturaciÃ³n
+                      Total Facturación
                     </span>
                     <DollarSign className="icon-sm text-emerald-400" />
                   </div>
@@ -453,7 +578,7 @@ export default function AdminDashboardPage() {
                   </div>
                   <div className="text-2xl font-black text-[#F5C542]">{barberAppointments.length}</div>
                   <div className="text-[10px] text-gray-400 mt-1">
-                    {formatPrice(totalRevenueBarber)} en sillÃ³n
+                    {formatPrice(totalRevenueBarber)} en sillón
                   </div>
                 </div>
               </div>
@@ -464,12 +589,12 @@ export default function AdminDashboardPage() {
                   <div className="flex items-center gap-3">
                     <AlertCircle className="icon-md text-amber-400 shrink-0" />
                     <p className="text-xs text-amber-200">
-                      TenÃ©s <strong>{totalPending} pedidos o turnos pendientes</strong> que requieren
-                      confirmaciÃ³n o atenciÃ³n.
+                      Tenés <strong>{totalPending} pedidos o turnos pendientes</strong> que requieren
+                      confirmación o atención.
                     </p>
                   </div>
                   <span className="text-[10px] font-bold uppercase px-3 py-1 rounded-lg bg-amber-400 text-black shrink-0">
-                    AtenciÃ³n Requerida
+                    Atención Requerida
                   </span>
                 </div>
               )}
@@ -482,7 +607,7 @@ export default function AdminDashboardPage() {
                     <span>Pakova Car Wash</span>
                   </div>
                   <p className="text-xs text-gray-400">
-                    GestionÃ¡ la agenda de lavado, agregÃ¡ turnos manuales y ajustÃ¡ precios de los servicios.
+                    Gestioná la agenda de lavado, agregá turnos manuales y ajustá precios de los servicios.
                   </p>
                   <button
                     onClick={() => {
@@ -491,7 +616,7 @@ export default function AdminDashboardPage() {
                     }}
                     className="w-full py-2.5 rounded-xl bg-[#20BFFF]/10 hover:bg-[#20BFFF] text-[#20BFFF] hover:text-[#08090B] font-bold text-xs uppercase tracking-wider transition-all"
                   >
-                    Ver Agenda Car Wash â†’
+                    Ver Agenda Car Wash →
                   </button>
                 </div>
 
@@ -501,7 +626,7 @@ export default function AdminDashboardPage() {
                     <span>Telephone Shop</span>
                   </div>
                   <p className="text-xs text-gray-400">
-                    AdministrÃ¡ los pedidos de perfumes, ropa y accesorios, o agregÃ¡ nuevos productos al catÃ¡logo.
+                    Administrá los pedidos de perfumes, ropa y accesorios, o agregá nuevos productos al catálogo.
                   </p>
                   <button
                     onClick={() => {
@@ -510,7 +635,7 @@ export default function AdminDashboardPage() {
                     }}
                     className="w-full py-2.5 rounded-xl bg-[#E32636]/10 hover:bg-[#E32636] text-[#E32636] hover:text-white font-bold text-xs uppercase tracking-wider transition-all"
                   >
-                    Gestionar CatÃ¡logo â†’
+                    Gestionar Catálogo →
                   </button>
                 </div>
 
@@ -520,7 +645,7 @@ export default function AdminDashboardPage() {
                     <span>Pakova Barber</span>
                   </div>
                   <p className="text-xs text-gray-400">
-                    CoordinÃ¡ los sillones de corte y barba, gestionÃ¡ el equipo de barberos y sus tarifas.
+                    Coordiná los sillones de corte y barba, gestioná el equipo de barberos y sus tarifas.
                   </p>
                   <button
                     onClick={() => {
@@ -529,7 +654,7 @@ export default function AdminDashboardPage() {
                     }}
                     className="w-full py-2.5 rounded-xl bg-[#F5C542]/10 hover:bg-[#F5C542] text-[#F5C542] hover:text-[#08090B] font-bold text-xs uppercase tracking-wider transition-all"
                   >
-                    Ver Turnos BarberÃ­a â†’
+                    Ver Turnos Barbería →
                   </button>
                 </div>
               </div>
@@ -538,9 +663,9 @@ export default function AdminDashboardPage() {
               <div className="p-6 rounded-2xl bg-[#111318] border border-white/[0.08] space-y-4">
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-bold text-white uppercase tracking-wider">
-                    Ãšltima Actividad Registrada
+                    Última Actividad Registrada
                   </h3>
-                  <span className="text-[11px] text-gray-500">Ãšltimos movimientos en Pakova</span>
+                  <span className="text-[11px] text-gray-500">Últimos movimientos en Pakova</span>
                 </div>
 
                 <div className="space-y-2">
@@ -553,7 +678,7 @@ export default function AdminDashboardPage() {
                         <span className="w-2 h-2 rounded-full bg-[#20BFFF]" />
                         <span className="font-mono text-[#20BFFF] font-bold">{a.id}</span>
                         <span className="text-white font-semibold">{a.client_name}</span>
-                        <span className="text-gray-500">Â· Car Wash ({a.vehicle_model})</span>
+                        <span className="text-gray-500">· Car Wash ({a.vehicle_model})</span>
                       </div>
                       <div className="flex items-center gap-3">
                         <span className="font-mono font-bold text-white">{formatPrice(Number(a.total_price))}</span>
@@ -573,7 +698,7 @@ export default function AdminDashboardPage() {
                         <span className="w-2 h-2 rounded-full bg-[#E32636]" />
                         <span className="font-mono text-[#E32636] font-bold">{o.id}</span>
                         <span className="text-white font-semibold">{o.client_name}</span>
-                        <span className="text-gray-500">Â· Telephone Shop ({o.delivery_type})</span>
+                        <span className="text-gray-500">· Telephone Shop ({o.delivery_type})</span>
                       </div>
                       <div className="flex items-center gap-3">
                         <span className="font-mono font-bold text-white">{formatPrice(Number(o.total))}</span>
@@ -593,7 +718,7 @@ export default function AdminDashboardPage() {
                         <span className="w-2 h-2 rounded-full bg-[#F5C542]" />
                         <span className="font-mono text-[#F5C542] font-bold">{b.id}</span>
                         <span className="text-white font-semibold">{b.client_name}</span>
-                        <span className="text-gray-500">Â· Pakova Barber</span>
+                        <span className="text-gray-500">· Pakova Barber</span>
                       </div>
                       <div className="flex items-center gap-3">
                         <span className="font-mono font-bold text-white">{formatPrice(Number(b.price))}</span>
@@ -618,10 +743,10 @@ export default function AdminDashboardPage() {
                 <div>
                   <h1 className="text-xl sm:text-2xl font-black text-white uppercase tracking-tight flex items-center gap-3">
                     <span className="icon-sm rounded-full bg-[#20BFFF]" />
-                    Pakova Car Wash â€” GestiÃ³n
+                    Pakova Car Wash — Gestión
                   </h1>
                   <p className="text-xs text-gray-400">
-                    AdministrÃ¡ los turnos agendados, creÃ¡ turnos manuales y gestionÃ¡ tarifas.
+                    Administrá los turnos agendados, creá turnos manuales y gestioná tarifas.
                   </p>
                 </div>
 
@@ -725,7 +850,7 @@ export default function AdminDashboardPage() {
                                 #{apt.id}
                               </span>
                               <span className="text-xs text-gray-300 font-semibold">
-                                {apt.appointment_date} Â· {apt.appointment_time} hs
+                                {apt.appointment_date} · {apt.appointment_time} hs
                               </span>
                               <span className="text-gray-500 text-xs">|</span>
                               <span className="text-xs font-bold uppercase text-white">
@@ -745,8 +870,8 @@ export default function AdminDashboardPage() {
                               <div>
                                 <span className="text-gray-500">Adicionales: </span>
                                 <span className="text-gray-300">
-                                  {apt.include_engine ? 'â€¢ Motor a Vapor ' : ''}
-                                  {apt.include_scent ? 'â€¢ Aromatizante' : ''}
+                                  {apt.include_engine ? '• Motor a Vapor ' : ''}
+                                  {apt.include_scent ? '• Aromatizante' : ''}
                                   {!apt.include_engine && !apt.include_scent ? 'Sin extras' : ''}
                                 </span>
                               </div>
@@ -770,11 +895,18 @@ export default function AdminDashboardPage() {
                             <select
                               value={apt.status}
                               onChange={(e) => {
-                                updateCarwashStatusLocal(
-                                  apt.id,
-                                  e.target.value as CarwashAppointmentRecord['status']
-                                );
-                                showToast(`Turno #${apt.id} actualizado a ${e.target.value}`);
+                                const nextStatus = e.target.value as CarwashAppointmentRecord['status'];
+                                void updateCarwashStatus(apt.id, nextStatus)
+                                  .then(() => {
+                                    setCwAppointments((current) =>
+                                      current.map((item) => item.id === apt.id ? { ...item, status: nextStatus } : item)
+                                    );
+                                    showToast(`Turno #${apt.id} actualizado a ${nextStatus}`);
+                                  })
+                                  .catch((error) => {
+                                    console.error('Error al actualizar turno de Car Wash:', error);
+                                    showToast('No se pudo actualizar el turno en Supabase.', 'error');
+                                  });
                               }}
                               className={`w-full px-3 py-1.5 rounded-xl text-xs font-bold border uppercase tracking-wider focus:outline-none ${
                                 apt.status === 'confirmado'
@@ -812,10 +944,20 @@ export default function AdminDashboardPage() {
                               </a>
                               <button
                                 onClick={() => {
-                                  if (confirm(`Â¿Eliminar turno #${apt.id}?`)) {
-                                    deleteCarwashAppointmentLocal(apt.id);
-                                    showToast('Turno eliminado');
-                                  }
+                                  requestConfirmation(
+                                    '¿Eliminar este turno?',
+                                    `Se eliminará el turno #${apt.id} de ${apt.client_name}. Esta acción no se puede deshacer.`,
+                                    async () => {
+                                      try {
+                                        await deleteCarwashAppointment(apt.id);
+                                        setCwAppointments((current) => current.filter((item) => item.id !== apt.id));
+                                        showToast('Turno de Car Wash eliminado');
+                                      } catch (error) {
+                                        console.error('Error al eliminar turno de Car Wash:', error);
+                                        showToast('No se pudo eliminar el turno en Supabase.', 'error');
+                                      }
+                                    },
+                                  );
                                 }}
                                 className="p-2 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 transition-all"
                                 title="Eliminar turno"
@@ -850,7 +992,7 @@ export default function AdminDashboardPage() {
                             #{srv.id}
                           </span>
                           <span className="text-xs text-gray-400">
-                            â± {srv.durationMinutes} minutos
+                            ⏱ {srv.durationMinutes} minutos
                           </span>
                         </div>
                         <h3 className="text-base font-bold text-white uppercase">{srv.name}</h3>
@@ -874,10 +1016,14 @@ export default function AdminDashboardPage() {
                         </button>
                         <button
                           onClick={() => {
-                            if (confirm(`Â¿Eliminar servicio "${srv.name}"?`)) {
-                              deleteCarwashService(srv.id);
-                              showToast('Servicio eliminado');
-                            }
+                            requestConfirmation(
+                              '¿Eliminar este servicio?',
+                              `Se eliminará "${srv.name}" de los servicios de Car Wash.`,
+                              () => {
+                                deleteCarwashService(srv.id);
+                                showToast('Servicio de Car Wash eliminado');
+                              },
+                            );
                           }}
                           className="p-2 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 transition-all"
                           title="Eliminar servicio"
@@ -901,10 +1047,10 @@ export default function AdminDashboardPage() {
                 <div>
                   <h1 className="text-xl sm:text-2xl font-black text-white uppercase tracking-tight flex items-center gap-3">
                     <span className="icon-sm rounded-full bg-[#E32636]" />
-                    Telephone Shop â€” CatÃ¡logo & Pedidos
+                    Telephone Shop — Catálogo & Pedidos
                   </h1>
                   <p className="text-xs text-gray-400">
-                    GestionÃ¡ Ã³rdenes entrantes y administrÃ¡ los productos del e-commerce.
+                    Gestioná órdenes entrantes y administrá los productos del e-commerce.
                   </p>
                 </div>
 
@@ -928,7 +1074,7 @@ export default function AdminDashboardPage() {
                           : 'text-gray-400 hover:text-white'
                       }`}
                     >
-                      CatÃ¡logo de Productos ({products.length})
+                      Catálogo de Productos ({products.length})
                     </button>
                   </div>
 
@@ -956,7 +1102,7 @@ export default function AdminDashboardPage() {
                       <Search className="w-3.5 h-3.5 text-gray-500 absolute left-3 top-1/2 -translate-y-1/2" />
                       <input
                         type="text"
-                        placeholder="Buscar por cliente, telÃ©fono o ID de pedido..."
+                        placeholder="Buscar por cliente, teléfono o ID de pedido..."
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
                         className="w-full pl-9 pr-3 py-2 rounded-xl bg-[#111318] border border-white/10 text-white text-xs placeholder:text-gray-500 focus:outline-none focus:border-[#E32636]"
@@ -984,7 +1130,7 @@ export default function AdminDashboardPage() {
                                 #{ord.id}
                               </span>
                               <span className="text-xs font-bold uppercase text-white">
-                                Modalidad: {ord.delivery_type === 'local' ? 'Retiro en Local' : 'EnvÃ­o a Domicilio'}
+                                Modalidad: {ord.delivery_type === 'local' ? 'Retiro en Local' : 'Envío a Domicilio'}
                               </span>
                               <span className="text-gray-500 text-xs">|</span>
                               <span className="text-xs font-bold text-emerald-400 font-mono">
@@ -1000,7 +1146,7 @@ export default function AdminDashboardPage() {
                               </div>
                               {ord.delivery_type === 'envio' && (
                                 <div>
-                                  <span className="text-gray-500">DirecciÃ³n: </span>
+                                  <span className="text-gray-500">Dirección: </span>
                                   <span className="text-gray-200">{ord.delivery_address}</span>
                                 </div>
                               )}
@@ -1037,11 +1183,18 @@ export default function AdminDashboardPage() {
                             <select
                               value={ord.status}
                               onChange={(e) => {
-                                updateShopOrderStatusLocal(
-                                  ord.id,
-                                  e.target.value as ShopOrderRecord['status']
-                                );
-                                showToast(`Pedido #${ord.id} actualizado a ${e.target.value}`);
+                                const nextStatus = e.target.value as ShopOrderRecord['status'];
+                                void updateShopOrderStatus(ord.id, nextStatus)
+                                  .then(() => {
+                                    setShopOrders((current) =>
+                                      current.map((item) => item.id === ord.id ? { ...item, status: nextStatus } : item)
+                                    );
+                                    showToast(`Pedido #${ord.id} actualizado a ${nextStatus}`);
+                                  })
+                                  .catch((error) => {
+                                    console.error('Error al actualizar pedido:', error);
+                                    showToast('No se pudo actualizar el pedido en Supabase.', 'error');
+                                  });
                               }}
                               className={`w-full px-3 py-1.5 rounded-xl text-xs font-bold border uppercase tracking-wider focus:outline-none ${
                                 ord.status === 'confirmado'
@@ -1057,7 +1210,7 @@ export default function AdminDashboardPage() {
                             >
                               <option value="pendiente" className="bg-[#111318] text-white">Pendiente</option>
                               <option value="confirmado" className="bg-[#111318] text-white">Confirmado</option>
-                              <option value="preparando" className="bg-[#111318] text-white">En PreparaciÃ³n</option>
+                              <option value="preparando" className="bg-[#111318] text-white">En Preparación</option>
                               <option value="entregado" className="bg-[#111318] text-white">Entregado</option>
                               <option value="cancelado" className="bg-[#111318] text-white">Cancelado</option>
                             </select>
@@ -1076,10 +1229,20 @@ export default function AdminDashboardPage() {
                               </a>
                               <button
                                 onClick={() => {
-                                  if (confirm(`Â¿Eliminar pedido #${ord.id}?`)) {
-                                    deleteShopOrderLocal(ord.id);
-                                    showToast('Pedido eliminado');
-                                  }
+                                  requestConfirmation(
+                                    '¿Eliminar este pedido?',
+                                    `Se eliminará el pedido #${ord.id} de ${ord.client_name}. Esta acción no se puede deshacer.`,
+                                    async () => {
+                                      try {
+                                        await deleteShopOrder(ord.id);
+                                        setShopOrders((current) => current.filter((item) => item.id !== ord.id));
+                                        showToast('Pedido eliminado de Telephone Shop');
+                                      } catch (error) {
+                                        console.error('Error al eliminar pedido:', error);
+                                        showToast('No se pudo eliminar el pedido en Supabase.', 'error');
+                                      }
+                                    },
+                                  );
                                 }}
                                 className="p-2 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 transition-all"
                                 title="Eliminar pedido"
@@ -1100,7 +1263,7 @@ export default function AdminDashboardPage() {
                 </div>
               )}
 
-              {/* SUBTAB: CATÃLOGO DE PRODUCTOS (CRUD) */}
+              {/* SUBTAB: CATÁLOGO DE PRODUCTOS (CRUD) */}
               {subTabTienda === 'productos' && (
                 <div className="space-y-4">
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
@@ -1169,10 +1332,14 @@ export default function AdminDashboardPage() {
                               </button>
                               <button
                                 onClick={() => {
-                                  if (confirm(`Â¿Eliminar producto "${prod.name}"?`)) {
-                                    deleteProduct(prod.id);
-                                    showToast('Producto eliminado del catÃ¡logo');
-                                  }
+                                  requestConfirmation(
+                                    '¿Eliminar este producto?',
+                                    `"${prod.name}" dejará de aparecer en el catálogo de Telephone Shop.`,
+                                    () => {
+                                      deleteProduct(prod.id);
+                                      showToast('Producto eliminado del catálogo');
+                                    },
+                                  );
                                 }}
                                 className="p-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 transition-all"
                                 title="Eliminar producto"
@@ -1199,10 +1366,10 @@ export default function AdminDashboardPage() {
                 <div>
                   <h1 className="text-xl sm:text-2xl font-black text-white uppercase tracking-tight flex items-center gap-3">
                     <span className="icon-sm rounded-full bg-[#F5C542]" />
-                    Pakova Barber â€” GestiÃ³n de Sillones & Staff
+                    Pakova Barber — Gestión de Sillones & Staff
                   </h1>
                   <p className="text-xs text-gray-400">
-                    ControlÃ¡ turnos, administrÃ¡ al equipo de barberos y actualizÃ¡ precios de corte.
+                    Controlá turnos, administrá al equipo de barberos y actualizá precios de corte.
                   </p>
                 </div>
 
@@ -1274,7 +1441,7 @@ export default function AdminDashboardPage() {
                 </div>
               </div>
 
-              {/* SUBTAB: TURNOS BARBERÃA */}
+              {/* SUBTAB: TURNOS BARBERÍA */}
               {subTabBarber === 'turnos' && (
                 <div className="space-y-4">
                   <div className="space-y-3">
@@ -1289,7 +1456,7 @@ export default function AdminDashboardPage() {
                               #{apt.id}
                             </span>
                             <span className="text-xs text-gray-300 font-semibold">
-                              {apt.appointment_date} Â· {apt.appointment_time} hs
+                              {apt.appointment_date} · {apt.appointment_time} hs
                             </span>
                             <span className="text-gray-500 text-xs">|</span>
                             <span className="text-xs text-[#F5C542] font-semibold">
@@ -1323,11 +1490,18 @@ export default function AdminDashboardPage() {
                           <select
                             value={apt.status}
                             onChange={(e) => {
-                              updateBarberStatusLocal(
-                                apt.id,
-                                e.target.value as BarberAppointmentRecord['status']
-                              );
-                              showToast(`Turno #${apt.id} actualizado a ${e.target.value}`);
+                              const nextStatus = e.target.value as BarberAppointmentRecord['status'];
+                              void updateBarberStatus(apt.id, nextStatus)
+                                .then(() => {
+                                  setBarberAppointments((current) =>
+                                    current.map((item) => item.id === apt.id ? { ...item, status: nextStatus } : item)
+                                  );
+                                  showToast(`Turno #${apt.id} actualizado a ${nextStatus}`);
+                                })
+                                .catch((error) => {
+                                  console.error('Error al actualizar turno de barbería:', error);
+                                  showToast('No se pudo actualizar el turno en Supabase.', 'error');
+                                });
                             }}
                             className={`w-full px-3 py-1.5 rounded-xl text-xs font-bold border uppercase tracking-wider focus:outline-none ${
                               apt.status === 'confirmado'
@@ -1343,7 +1517,7 @@ export default function AdminDashboardPage() {
                           >
                             <option value="pendiente" className="bg-[#111318] text-white">Pendiente</option>
                             <option value="confirmado" className="bg-[#111318] text-white">Confirmado</option>
-                            <option value="en_atencion" className="bg-[#111318] text-white">En AtenciÃ³n</option>
+                            <option value="en_atencion" className="bg-[#111318] text-white">En Atención</option>
                             <option value="completado" className="bg-[#111318] text-white">Completado</option>
                             <option value="cancelado" className="bg-[#111318] text-white">Cancelado</option>
                           </select>
@@ -1362,10 +1536,20 @@ export default function AdminDashboardPage() {
                             </a>
                             <button
                               onClick={() => {
-                                if (confirm(`Â¿Eliminar turno #${apt.id}?`)) {
-                                  deleteBarberAppointmentLocal(apt.id);
-                                  showToast('Turno eliminado');
-                                }
+                                requestConfirmation(
+                                  '¿Eliminar este turno?',
+                                  `Se eliminará el turno #${apt.id} de ${apt.client_name}. Esta acción no se puede deshacer.`,
+                                  async () => {
+                                    try {
+                                      await deleteBarberAppointment(apt.id);
+                                      setBarberAppointments((current) => current.filter((item) => item.id !== apt.id));
+                                      showToast('Turno de barbería eliminado');
+                                    } catch (error) {
+                                      console.error('Error al eliminar turno de barbería:', error);
+                                      showToast('No se pudo eliminar el turno en Supabase.', 'error');
+                                    }
+                                  },
+                                );
                               }}
                               className="p-2 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 transition-all"
                               title="Eliminar turno"
@@ -1383,21 +1567,17 @@ export default function AdminDashboardPage() {
               {/* SUBTAB: BARBEROS / STAFF */}
               {subTabBarber === 'barberos' && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+                  <BarberBookingSettings activeStaffCount={barberStaff.length} />
                   {barberStaff.map((st) => (
                     <div
                       key={st.id}
                       className="p-5 rounded-2xl bg-[#111318] border border-white/[0.08] flex items-center justify-between gap-4"
                     >
                       <div className="flex items-center gap-3">
-                        <img
-                          src={st.avatar}
-                          alt={st.name}
-                          className="w-12 h-12 rounded-full object-cover border border-white/10"
-                        />
                         <div>
                           <h4 className="text-sm font-bold text-white">{st.name}</h4>
                           <p className="text-[11px] text-gray-400">{st.role}</p>
-                          <span className="text-[10px] text-[#F5C542] font-bold">â˜… {st.rating}</span>
+                          <span className="text-[10px] text-[#F5C542] font-bold">★ {st.rating}</span>
                         </div>
                       </div>
 
@@ -1414,10 +1594,24 @@ export default function AdminDashboardPage() {
                         </button>
                         <button
                           onClick={() => {
-                            if (confirm(`Â¿Eliminar barbero "${st.name}"?`)) {
-                              deleteBarberStaff(st.id);
-                              showToast('Barbero eliminado');
+                            if (barberStaff.length <= 1) {
+                              showToast('Debe quedar al menos un barbero activo en el equipo.', 'error');
+                              return;
                             }
+                            requestConfirmation(
+                              '¿Eliminar este barbero?',
+                              `"${st.name}" será quitado del equipo y ya no podrá asignarse a nuevos turnos.`,
+                              async () => {
+                                try {
+                                  if (isSupabaseConfigured) await deleteBarberStaffFromSupabase(st.id);
+                                  deleteBarberStaff(st.id);
+                                  showToast(`Barbero "${st.name}" eliminado del equipo`);
+                                } catch (error) {
+                                  console.error('Error al eliminar barbero:', error);
+                                  showToast(error instanceof Error ? error.message : 'No se pudo eliminar el barbero.', 'error');
+                                }
+                              },
+                            );
                           }}
                           className="p-2 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-400 transition-all"
                           title="Eliminar"
@@ -1430,7 +1624,7 @@ export default function AdminDashboardPage() {
                 </div>
               )}
 
-              {/* SUBTAB: SERVICIOS BARBERÃA */}
+              {/* SUBTAB: SERVICIOS BARBERÍA */}
               {subTabBarber === 'servicios' && (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {barberServices.map((bs) => (
@@ -1443,7 +1637,7 @@ export default function AdminDashboardPage() {
                           <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-white/[0.06] text-gray-300">
                             {bs.category}
                           </span>
-                          <span className="text-xs text-gray-400">â± {bs.durationMinutes} min</span>
+                          <span className="text-xs text-gray-400">⏱ {bs.durationMinutes} min</span>
                         </div>
                         <h4 className="text-sm font-bold text-white uppercase">{bs.name}</h4>
                         <p className="text-xs text-gray-400">{bs.description}</p>
@@ -1461,14 +1655,18 @@ export default function AdminDashboardPage() {
                           className="flex-1 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-all border border-white/10"
                         >
                           <Pencil className="w-3.5 h-3.5" />
-                          <span>Editar Precio & DuraciÃ³n</span>
+                          <span>Editar Precio & Duración</span>
                         </button>
                         <button
                           onClick={() => {
-                            if (confirm(`Â¿Eliminar servicio "${bs.name}"?`)) {
-                              deleteBarberService(bs.id);
-                              showToast('Servicio eliminado');
-                            }
+                            requestConfirmation(
+                              '¿Eliminar este servicio?',
+                              `"${bs.name}" dejará de estar disponible para nuevas reservas de barbería.`,
+                              () => {
+                                deleteBarberService(bs.id);
+                                showToast('Servicio de barbería eliminado');
+                              },
+                            );
                           }}
                           className="p-2 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 transition-all"
                         >
@@ -1493,7 +1691,7 @@ export default function AdminDashboardPage() {
                   Directorio Unificado de Clientes Pakova
                 </h1>
                 <p className="text-xs text-gray-400">
-                  Base de clientes consolidada a partir de reservas de lavado, barberÃ­a y compras en la tienda.
+                  Base de clientes consolidada a partir de reservas de lavado, barbería y compras en la tienda.
                 </p>
               </div>
 
@@ -1525,12 +1723,12 @@ export default function AdminDashboardPage() {
                       </div>
 
                       <div className="flex flex-wrap items-center gap-4 text-xs text-gray-400">
-                        <span>TelÃ©fono: <strong className="text-white">{cli.phone}</strong></span>
-                        <span>Â·</span>
+                        <span>Teléfono: <strong className="text-white">{cli.phone}</strong></span>
+                        <span>·</span>
                         <span>Turnos: <strong className="text-white">{cli.totalAppointments}</strong></span>
-                        <span>Â·</span>
+                        <span>·</span>
                         <span>Pedidos: <strong className="text-white">{cli.totalOrders}</strong></span>
-                        <span>Â·</span>
+                        <span>·</span>
                         <span>Consumo Total: <strong className="text-emerald-400 font-mono">{formatPrice(cli.totalSpent)}</strong></span>
                       </div>
                     </div>
@@ -1551,7 +1749,7 @@ export default function AdminDashboardPage() {
 
                 {clients.length === 0 && (
                   <div className="text-center py-12 text-gray-500 text-xs">
-                    AÃºn no hay clientes registrados en el sistema.
+                    Aún no hay clientes registrados en el sistema.
                   </div>
                 )}
               </div>
@@ -1569,7 +1767,7 @@ export default function AdminDashboardPage() {
                   Ajustes Generales del Negocio
                 </h1>
                 <p className="text-xs text-gray-400">
-                  ConfigurÃ¡ el nÃºmero oficial de WhatsApp que recibe las reservas y los datos del local.
+                  Configurá el número oficial de WhatsApp que recibe las reservas y los datos del local.
                 </p>
               </div>
 
@@ -1577,29 +1775,29 @@ export default function AdminDashboardPage() {
                 onSubmit={(e) => {
                   e.preventDefault();
                   saveBusinessSettings(settings);
-                  showToast('Ajustes guardados con Ã©xito');
+                  showToast('Ajustes guardados con éxito');
                 }}
                 className="p-6 rounded-2xl bg-[#111318] border border-white/[0.08] space-y-4 text-xs"
               >
                 <div>
                   <label className="font-bold text-gray-300 uppercase block mb-1.5">
-                    NÃºmero de WhatsApp Oficial (con cÃ³digo de paÃ­s sin signos)
+                    Número de WhatsApp Oficial (con código de país sin signos)
                   </label>
                   <input
                     type="text"
                     value={settings.whatsappNumber}
                     onChange={(e) => setSettings({ ...settings, whatsappNumber: e.target.value })}
-                    placeholder="Ej: 5491112345678"
+                    placeholder="Ej: 595972995266"
                     className="w-full px-3.5 py-2.5 rounded-xl bg-black border border-white/10 text-white font-mono focus:outline-none focus:border-[#20BFFF]"
                   />
                   <p className="text-[10px] text-gray-500 mt-1">
-                    A este nÃºmero llegarÃ¡n todos los mensajes de reservas de Car Wash, turnos de BarberÃ­a y pedidos de la Tienda.
+                    A este número llegarán todos los mensajes de reservas de Car Wash, turnos de Barbería y pedidos de la Tienda.
                   </p>
                 </div>
 
                 <div>
                   <label className="font-bold text-gray-300 uppercase block mb-1.5">
-                    DirecciÃ³n Comercial del Complejo
+                    Dirección Comercial del Complejo
                   </label>
                   <input
                     type="text"
@@ -1611,7 +1809,7 @@ export default function AdminDashboardPage() {
 
                 <div>
                   <label className="font-bold text-gray-300 uppercase block mb-1.5">
-                    Horarios de AtenciÃ³n
+                    Horarios de Atención
                   </label>
                   <input
                     type="text"
@@ -1631,17 +1829,16 @@ export default function AdminDashboardPage() {
 
                   <button
                     type="button"
-                    onClick={() => {
-                      if (
-                        confirm(
-                          'Â¿Restablecer todos los datos a la configuraciÃ³n inicial demo? (Se restaurarÃ¡n los turnos, servicios y productos de prueba)'
-                        )
-                      ) {
+                    onClick={() => requestConfirmation(
+                      '¿Restablecer los datos de demostración?',
+                      'Se restaurarán turnos, servicios y productos de prueba, reemplazando los datos locales actuales. Esta acción no se puede deshacer.',
+                      () => {
                         resetAllDataToDefault();
                         reloadData();
                         showToast('Datos demo restaurados');
-                      }
-                    }}
+                      },
+                      'Restablecer datos',
+                    )}
                     className="px-4 py-2 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-400 text-xs font-semibold border border-red-500/20 transition-all cursor-pointer"
                   >
                     Restablecer Datos Demo
@@ -1649,66 +1846,19 @@ export default function AdminDashboardPage() {
                 </div>
               </form>
 
-              {/* Password & PIN Change Security Card */}
+              {/* Supabase Auth manages administrator credentials and roles */}
               <div className="p-6 rounded-2xl bg-[#111318] border border-white/[0.08] space-y-4 text-xs">
                 <div className="flex items-center gap-2">
-                  <Lock className="icon-sm text-[#20BFFF]" />
+                  <User className="icon-sm text-[#20BFFF]" />
                   <h3 className="text-sm font-bold text-white uppercase tracking-wider">
-                    Seguridad: Cambiar Claves de Administrador
+                    Seguridad de la cuenta
                   </h3>
                 </div>
                 <p className="text-gray-400">
-                  ModificÃ¡ tu contraseÃ±a o cÃ³digo PIN para acceder a este panel desde celular o computadora.
+                  La cuenta <strong className="text-white">{session.user.email}</strong> se autentica con Supabase.
+                  Administrá su contraseña desde Supabase Auth y conservá el rol de administrador en
+                  <code className="text-[#20BFFF]"> app_metadata.role</code>.
                 </p>
-
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    if (!newAdminPassword && !newAdminPin) {
-                      alert('Ingresa una nueva contraseÃ±a o un nuevo PIN.');
-                      return;
-                    }
-                    updateStoredCredentials(newAdminPassword || undefined, newAdminPin || undefined);
-                    setNewAdminPassword('');
-                    setNewAdminPin('');
-                    showToast('Claves de administrador actualizadas con Ã©xito');
-                  }}
-                  className="space-y-3 pt-2"
-                >
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="font-semibold text-gray-300 block mb-1">
-                        Nueva ContraseÃ±a
-                      </label>
-                      <input
-                        type="password"
-                        placeholder="Dejar vacÃ­o para no cambiar"
-                        value={newAdminPassword}
-                        onChange={(e) => setNewAdminPassword(e.target.value)}
-                        className="w-full px-3 py-2 rounded-xl bg-black border border-white/10 text-white font-mono focus:outline-none focus:border-[#20BFFF]"
-                      />
-                    </div>
-                    <div>
-                      <label className="font-semibold text-gray-300 block mb-1">
-                        Nuevo CÃ³digo PIN (ej: 2026)
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="Dejar vacÃ­o para no cambiar"
-                        value={newAdminPin}
-                        onChange={(e) => setNewAdminPin(e.target.value)}
-                        className="w-full px-3 py-2 rounded-xl bg-black border border-white/10 text-white font-mono focus:outline-none focus:border-[#20BFFF]"
-                      />
-                    </div>
-                  </div>
-
-                  <button
-                    type="submit"
-                    className="px-5 py-2.5 rounded-xl bg-white/[0.08] hover:bg-white/20 text-white font-bold uppercase transition-all"
-                  >
-                    Actualizar Claves
-                  </button>
-                </form>
               </div>
             </div>
           )}
@@ -1724,7 +1874,7 @@ export default function AdminDashboardPage() {
           <div className="w-full max-w-lg bg-[#111318] border border-white/20 rounded-2xl p-6 space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-white/10 pb-3">
               <h3 className="text-sm font-bold text-white uppercase tracking-wider">
-                {editingProduct ? 'Editar Producto' : 'Nuevo Producto en CatÃ¡logo'}
+                {editingProduct ? 'Editar Producto' : 'Nuevo Producto en Catálogo'}
               </h3>
               <button
                 onClick={() => setIsProductModalOpen(false)}
@@ -1752,7 +1902,7 @@ export default function AdminDashboardPage() {
                 };
                 saveProduct(newProd);
                 setIsProductModalOpen(false);
-                showToast(`Producto ${newProd.name} guardado con Ã©xito`);
+                showToast(`Producto ${newProd.name} guardado con éxito`);
               }}
               className="space-y-3 text-xs"
             >
@@ -1777,7 +1927,7 @@ export default function AdminDashboardPage() {
                   />
                 </div>
                 <div>
-                  <label className="text-gray-400 uppercase font-semibold block mb-1">CategorÃ­a</label>
+                  <label className="text-gray-400 uppercase font-semibold block mb-1">Categoría</label>
                   <select
                     name="category"
                     defaultValue={editingProduct?.category || 'decants'}
@@ -1828,7 +1978,7 @@ export default function AdminDashboardPage() {
               </div>
 
               <div>
-                <label className="text-gray-400 uppercase font-semibold block mb-1">DescripciÃ³n</label>
+                <label className="text-gray-400 uppercase font-semibold block mb-1">Descripción</label>
                 <textarea
                   name="description"
                   rows={3}
@@ -1887,7 +2037,7 @@ export default function AdminDashboardPage() {
           <div className="w-full max-w-lg bg-[#111318] border border-white/20 rounded-2xl p-6 space-y-4">
             <div className="flex items-center justify-between border-b border-white/10 pb-3">
               <h3 className="text-sm font-bold text-white uppercase tracking-wider">
-                Nuevo Turno Manual â€” Car Wash
+                Nuevo Turno Manual — Car Wash
               </h3>
               <button onClick={() => setIsCwModalOpen(false)} className="text-gray-400 hover:text-white">
                 <X className="icon-md" />
@@ -1895,7 +2045,7 @@ export default function AdminDashboardPage() {
             </div>
 
             <form
-              onSubmit={(e) => {
+              onSubmit={async (e) => {
                 e.preventDefault();
                 const form = e.currentTarget;
                 const id = `PAK-CW-${Math.floor(1000 + Math.random() * 9000)}`;
@@ -1913,12 +2063,20 @@ export default function AdminDashboardPage() {
                   appointment_time: (form.elements.namedItem('time') as HTMLInputElement).value,
                   total_price: Number((form.elements.namedItem('price') as HTMLInputElement).value),
                   status: 'confirmado',
-                  notes: 'Turno cargado manualmente desde administraciÃ³n.',
+                  notes: 'Turno cargado manualmente desde administración.',
                   created_at: new Date().toISOString(),
                 };
-                saveCarwashAppointment(newApt);
-                setIsCwModalOpen(false);
-                showToast(`Turno #${id} creado exitosamente`);
+                try {
+                  const { created_at, ...appointment } = newApt;
+                  const result = await createCarwashAppointment(appointment);
+                  if (!result.success) throw new Error(result.error || 'No se pudo crear el turno.');
+                  setIsCwModalOpen(false);
+                  reloadData();
+                  showToast(`Turno #${id} creado exitosamente`);
+                } catch (error) {
+                  console.error('Error al crear turno de Car Wash desde administración:', error);
+                  showToast(error instanceof Error ? error.message : 'No se pudo crear el turno.', 'error');
+                }
               }}
               className="space-y-3 text-xs"
             >
@@ -1928,12 +2086,12 @@ export default function AdminDashboardPage() {
                   <input
                     name="clientName"
                     required
-                    placeholder="Ej: Lucas PÃ©rez"
+                    placeholder="Ej: Lucas Pérez"
                     className="w-full px-3 py-2 rounded-xl bg-black border border-white/10 text-white focus:outline-none focus:border-[#20BFFF]"
                   />
                 </div>
                 <div>
-                  <label className="text-gray-400 uppercase font-semibold block mb-1">TelÃ©fono</label>
+                  <label className="text-gray-400 uppercase font-semibold block mb-1">Teléfono</label>
                   <input
                     name="clientPhone"
                     required
@@ -2086,7 +2244,7 @@ export default function AdminDashboardPage() {
                 };
                 saveCarwashService(newSrv);
                 setIsCwServiceModalOpen(false);
-                showToast(`Servicio "${newSrv.name}" guardado con Ã©xito`);
+                showToast(`Servicio "${newSrv.name}" guardado con éxito`);
               }}
               className="space-y-3 text-xs"
             >
@@ -2101,7 +2259,7 @@ export default function AdminDashboardPage() {
               </div>
 
               <div>
-                <label className="text-gray-400 uppercase font-semibold block mb-1">DescripciÃ³n</label>
+                <label className="text-gray-400 uppercase font-semibold block mb-1">Descripción</label>
                 <textarea
                   name="description"
                   rows={3}
@@ -2123,7 +2281,7 @@ export default function AdminDashboardPage() {
                   />
                 </div>
                 <div>
-                  <label className="text-gray-400 uppercase font-semibold block mb-1">DuraciÃ³n (min)</label>
+                  <label className="text-gray-400 uppercase font-semibold block mb-1">Duración (min)</label>
                   <input
                     type="number"
                     name="duration"
@@ -2155,14 +2313,14 @@ export default function AdminDashboardPage() {
       )}
 
       {/* ===================================================================== */}
-      {/* MODAL: TURNO MANUAL BARBERÃA */}
+      {/* MODAL: TURNO MANUAL BARBERÍA */}
       {/* ===================================================================== */}
       {isBarberModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="w-full max-w-md bg-[#111318] border border-white/20 rounded-2xl p-6 space-y-4">
             <div className="flex items-center justify-between border-b border-white/10 pb-3">
               <h3 className="text-sm font-bold text-white uppercase tracking-wider">
-                Nuevo Turno Manual â€” BarberÃ­a
+                Nuevo Turno Manual — Barbería
               </h3>
               <button onClick={() => setIsBarberModalOpen(false)} className="text-gray-400 hover:text-white">
                 <X className="icon-md" />
@@ -2170,7 +2328,7 @@ export default function AdminDashboardPage() {
             </div>
 
             <form
-              onSubmit={(e) => {
+              onSubmit={async (e) => {
                 e.preventDefault();
                 const form = e.currentTarget;
                 const id = `PAK-B-${Math.floor(1000 + Math.random() * 9000)}`;
@@ -2184,12 +2342,20 @@ export default function AdminDashboardPage() {
                   appointment_time: (form.elements.namedItem('time') as HTMLInputElement).value,
                   price: Number((form.elements.namedItem('price') as HTMLInputElement).value),
                   status: 'confirmado',
-                  notes: 'Turno cargado manualmente desde administraciÃ³n.',
+                  notes: 'Turno cargado manualmente desde administración.',
                   created_at: new Date().toISOString(),
                 };
-                saveBarberAppointment(newApt);
-                setIsBarberModalOpen(false);
-                showToast(`Turno #${id} creado exitosamente`);
+                try {
+                  const { created_at, ...appointment } = newApt;
+                  const result = await createBarberAppointment(appointment);
+                  if (!result.success) throw new Error(result.error || 'No se pudo crear el turno.');
+                  setIsBarberModalOpen(false);
+                  reloadData();
+                  showToast(`Turno #${id} creado exitosamente`);
+                } catch (error) {
+                  console.error('Error al crear turno de barbería desde administración:', error);
+                  showToast(error instanceof Error ? error.message : 'No se pudo crear el turno.', 'error');
+                }
               }}
               className="space-y-3 text-xs"
             >
@@ -2204,7 +2370,7 @@ export default function AdminDashboardPage() {
                   />
                 </div>
                 <div>
-                  <label className="text-gray-400 uppercase font-semibold block mb-1">TelÃ©fono</label>
+                  <label className="text-gray-400 uppercase font-semibold block mb-1">Teléfono</label>
                   <input
                     name="clientPhone"
                     required
@@ -2236,7 +2402,7 @@ export default function AdminDashboardPage() {
                 >
                   {barberStaff.map((st) => (
                     <option key={st.id} value={st.id}>
-                      {st.name} â€” {st.role}
+                      {st.name} — {st.role}
                     </option>
                   ))}
                 </select>
@@ -2314,16 +2480,22 @@ export default function AdminDashboardPage() {
             </div>
 
             <form
-              onSubmit={(e) => {
+              onSubmit={async (e) => {
                 e.preventDefault();
                 const form = e.currentTarget;
                 const newStaff: BarberStaff = {
                   id: editingBarberStaff ? editingBarberStaff.id : `staff-${Date.now()}`,
                   name: (form.elements.namedItem('name') as HTMLInputElement).value,
                   role: (form.elements.namedItem('role') as HTMLInputElement).value,
-                  avatar: (form.elements.namedItem('avatar') as HTMLInputElement).value,
                   rating: Number((form.elements.namedItem('rating') as HTMLInputElement).value),
                 };
+                try {
+                  if (isSupabaseConfigured) await saveBarberStaffToSupabase(newStaff);
+                } catch (error) {
+                  console.error('Error al guardar barbero:', error);
+                  showToast(error instanceof Error ? error.message : 'No se pudo guardar el barbero.', 'error');
+                  return;
+                }
                 saveBarberStaff(newStaff);
                 setIsBarberStaffModalOpen(false);
                 showToast(`Barbero "${newStaff.name}" guardado`);
@@ -2348,19 +2520,6 @@ export default function AdminDashboardPage() {
                   placeholder="Ej: Master Barber / Especialista en Fades"
                   defaultValue={editingBarberStaff?.role || ''}
                   className="w-full px-3 py-2 rounded-xl bg-black border border-white/10 text-white focus:outline-none focus:border-[#F5C542]"
-                />
-              </div>
-
-              <div>
-                <label className="text-gray-400 uppercase font-semibold block mb-1">URL de Foto / Avatar</label>
-                <input
-                  name="avatar"
-                  required
-                  defaultValue={
-                    editingBarberStaff?.avatar ||
-                    'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=300'
-                  }
-                  className="w-full px-3 py-2 rounded-xl bg-black border border-white/10 text-white focus:outline-none"
                 />
               </div>
 
@@ -2399,14 +2558,14 @@ export default function AdminDashboardPage() {
       )}
 
       {/* ===================================================================== */}
-      {/* MODAL: EDITAR / CREAR SERVICIO BARBERÃA */}
+      {/* MODAL: EDITAR / CREAR SERVICIO BARBERÍA */}
       {/* ===================================================================== */}
       {isBarberServiceModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="w-full max-w-md bg-[#111318] border border-white/20 rounded-2xl p-6 space-y-4">
             <div className="flex items-center justify-between border-b border-white/10 pb-3">
               <h3 className="text-sm font-bold text-white uppercase tracking-wider">
-                {editingBarberService ? 'Editar Servicio BarberÃ­a' : 'Nuevo Servicio BarberÃ­a'}
+                {editingBarberService ? 'Editar Servicio Barbería' : 'Nuevo Servicio Barbería'}
               </h3>
               <button
                 onClick={() => setIsBarberServiceModalOpen(false)}
@@ -2430,7 +2589,7 @@ export default function AdminDashboardPage() {
                 };
                 saveBarberService(newSrv);
                 setIsBarberServiceModalOpen(false);
-                showToast(`Servicio "${newSrv.name}" guardado con Ã©xito`);
+                showToast(`Servicio "${newSrv.name}" guardado con éxito`);
               }}
               className="space-y-3 text-xs"
             >
@@ -2445,7 +2604,7 @@ export default function AdminDashboardPage() {
               </div>
 
               <div>
-                <label className="text-gray-400 uppercase font-semibold block mb-1">CategorÃ­a</label>
+                <label className="text-gray-400 uppercase font-semibold block mb-1">Categoría</label>
                 <select
                   name="category"
                   defaultValue={editingBarberService?.category || 'corte'}
@@ -2459,7 +2618,7 @@ export default function AdminDashboardPage() {
               </div>
 
               <div>
-                <label className="text-gray-400 uppercase font-semibold block mb-1">DescripciÃ³n</label>
+                <label className="text-gray-400 uppercase font-semibold block mb-1">Descripción</label>
                 <textarea
                   name="description"
                   rows={2}
@@ -2481,7 +2640,7 @@ export default function AdminDashboardPage() {
                   />
                 </div>
                 <div>
-                  <label className="text-gray-400 uppercase font-semibold block mb-1">DuraciÃ³n (min)</label>
+                  <label className="text-gray-400 uppercase font-semibold block mb-1">Duración (min)</label>
                   <input
                     type="number"
                     name="duration"

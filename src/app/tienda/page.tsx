@@ -22,6 +22,7 @@ import { STORE_PRODUCTS } from '@/data/mockData';
 import { CartItem, Product } from '@/types';
 import { createWhatsAppUrl, formatPrice } from '@/utils/whatsapp';
 import { getStoredProducts, saveShopOrder } from '@/lib/adminStore';
+import { createShopOrder, isSupabaseConfigured } from '@/lib/supabase';
 
 export default function TiendaPage() {
   const [products, setProducts] = useState<Product[]>(STORE_PRODUCTS);
@@ -117,15 +118,15 @@ export default function TiendaPage() {
   const handleCheckoutSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (cartItems.length === 0) {
-      alert('Tu carrito estÃ¡ vacÃ­o. Agrega productos antes de finalizar.');
+      alert('Tu carrito está vacío. Agrega productos antes de finalizar.');
       return;
     }
     if (!clientName.trim() || !clientPhone.trim()) {
-      alert('Por favor ingresa tu Nombre y TelÃ©fono antes de finalizar por WhatsApp.');
+      alert('Por favor ingresa tu Nombre y Teléfono antes de finalizar por WhatsApp.');
       return;
     }
     if (deliveryType === 'envio' && !clientAddress.trim()) {
-      alert('Por favor ingresa tu direcciÃ³n de entrega para el envÃ­o a domicilio.');
+      alert('Por favor ingresa tu dirección de entrega para el envío a domicilio.');
       return;
     }
 
@@ -142,7 +143,7 @@ export default function TiendaPage() {
         subtotal: item.product.price * item.quantity,
       }));
 
-      saveShopOrder({
+      const order = {
         id: orderId,
         client_name: clientName.trim(),
         client_phone: clientPhone.trim(),
@@ -151,38 +152,48 @@ export default function TiendaPage() {
         delivery_cost: deliveryCost,
         subtotal: subtotal,
         total: total,
-        status: 'pendiente',
+        status: 'pendiente' as const,
         notes: clientNotes.trim() || undefined,
-        created_at: new Date().toISOString(),
-        items: orderItemsToSave,
-      });
+      };
+      if (isSupabaseConfigured) {
+        const result = await createShopOrder(order, orderItemsToSave);
+        if (!result.success) throw new Error(result.error || 'No se pudo guardar el pedido.');
+      } else if (process.env.NODE_ENV === 'production') {
+        throw new Error('Los pedidos no están disponibles porque falta configurar Supabase.');
+      } else {
+        saveShopOrder({
+          ...order,
+          created_at: new Date().toISOString(),
+          items: orderItemsToSave,
+        });
+      }
 
       setConfirmedOrderId(orderId);
 
       const itemsSummary = cartItems
         .map(
           (item, idx) =>
-            `${idx + 1}. *${item.product.name}*\n   â€¢ Cantidad: ${item.quantity} | Subtotal: ${formatPrice(
+            `${idx + 1}. *${item.product.name}*\n   • Cantidad: ${item.quantity} | Subtotal: ${formatPrice(
               item.product.price * item.quantity
             )}`
         )
         .join('\n');
 
       const whatsappMessage = `
-*NUEVO PEDIDO â€” TELEPHONE SHOP* ðŸ›ï¸âœ¨
-â€¢ *ID Pedido:* #${orderId}
+*NUEVO PEDIDO — TELEPHONE SHOP* 🛍️✨
+• *ID Pedido:* #${orderId}
 -----------------------------------------
-â€¢ *Cliente:* ${clientName.trim()}
-â€¢ *TelÃ©fono:* ${clientPhone.trim()}
-â€¢ *Modalidad:* ${deliveryType === 'local' ? 'Retiro en el local (Pakova - Conce Coiffure, Pilar)' : 'EnvÃ­o a domicilio (+ Gs. 15.000)'}
-${deliveryType === 'envio' && clientAddress.trim() ? `â€¢ *DirecciÃ³n de Entrega:* ${clientAddress.trim()}\n` : ''}
+• *Cliente:* ${clientName.trim()}
+• *Teléfono:* ${clientPhone.trim()}
+• *Modalidad:* ${deliveryType === 'local' ? 'Retiro en el local (Pakova - Conce Coiffure, Pilar)' : 'Envío a domicilio (+ Gs. 15.000)'}
+${deliveryType === 'envio' && clientAddress.trim() ? `• *Dirección de Entrega:* ${clientAddress.trim()}\n` : ''}
 *PRODUCTOS SELECCIONADOS:*
 ${itemsSummary}
 
 -----------------------------------------
-â€¢ *Subtotal:* ${formatPrice(subtotal)}
-${deliveryType === 'envio' ? `â€¢ *EnvÃ­o:* Gs. 15.000\n` : ''}â€¢ *TOTAL FINAL:* ${formatPrice(total)}
-${clientNotes.trim() ? `â€¢ *Notas:* ${clientNotes.trim()}\n` : ''}-----------------------------------------
+• *Subtotal:* ${formatPrice(subtotal)}
+${deliveryType === 'envio' ? `• *Envío:* Gs. 15.000\n` : ''}• *TOTAL FINAL:* ${formatPrice(total)}
+${clientNotes.trim() ? `• *Notas:* ${clientNotes.trim()}\n` : ''}-----------------------------------------
 _Hola! Acabo de registrar el pedido #${orderId} en la web de Telephone Shop y quiero coordinar el pago/entrega._
 `.trim();
 
@@ -200,14 +211,14 @@ _Hola! Acabo de registrar el pedido #${orderId} en la web de Telephone Shop y qu
     <div className="min-h-screen bg-[#08090B] text-[#F5F5F5] flex flex-col selection:bg-[#E32636] selection:text-white">
       
       {/* Top Navbar */}
-      <header className="sticky top-0 z-40 bg-[#08090B]/95 backdrop-blur-md border-b border-white/[0.08] px-6 lg:px-12 py-3.5">
-        <div className="max-w-7xl mx-auto flex items-center justify-between">
+      <header className="sticky top-0 z-40 bg-[#08090B]/95 backdrop-blur-md border-b border-white/[0.08] px-4 sm:px-6 lg:px-12 py-3.5">
+        <div className="max-w-7xl mx-auto flex items-center justify-between gap-2">
           <Link
             href="/"
-            className="flex items-center gap-2 text-xs font-semibold text-[#A6A8AD] hover:text-white transition-colors group"
+            className="shrink-0 flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs font-semibold text-[#A6A8AD] hover:text-white transition-colors group"
           >
             <ArrowLeft className="icon-sm transition-transform group-hover:-translate-x-1" />
-            <span>Volver a Pakova</span>
+            <span className="hidden min-[360px]:inline">Volver a Pakova</span>
           </Link>
 
           <div className="flex items-center gap-2">
@@ -219,7 +230,7 @@ _Hola! Acabo de registrar el pedido #${orderId} en la web de Telephone Shop y qu
 
           <button
             onClick={() => setIsCartOpen(true)}
-            className="relative px-3 py-1.5 rounded-lg bg-[#E32636]/15 hover:bg-[#E32636]/30 border border-[#E32636]/40 text-white text-xs font-semibold flex items-center gap-2 transition-all active:scale-95"
+            className="relative min-h-11 shrink-0 px-2.5 sm:px-3 py-1.5 rounded-lg bg-[#E32636]/15 hover:bg-[#E32636]/30 border border-[#E32636]/40 text-white text-xs font-semibold flex items-center gap-1.5 sm:gap-2 transition-all active:scale-95"
           >
             <ShoppingBag className="icon-sm text-[#E32636]" />
             <span>Carrito</span>
@@ -233,7 +244,7 @@ _Hola! Acabo de registrar el pedido #${orderId} en la web de Telephone Shop y qu
       </header>
 
       {/* Hero Header Banner */}
-      <section className="relative w-full py-12 lg:py-16 px-6 border-b border-white/[0.08] overflow-hidden">
+      <section className="relative w-full py-9 sm:py-12 lg:py-16 px-4 sm:px-6 border-b border-white/[0.08] overflow-hidden">
         <div
           className="absolute inset-0 bg-cover bg-center opacity-30"
           style={{
@@ -258,12 +269,12 @@ _Hola! Acabo de registrar el pedido #${orderId} en la web de Telephone Shop y qu
             E-Commerce Exclusivo
           </span>
 
-          <h1 className="text-2xl sm:text-4xl font-black text-white tracking-tight uppercase mb-2">
+          <h1 className="text-xl sm:text-4xl font-black text-white tracking-tight uppercase mb-2">
             Todo lo que buscas, en un solo lugar
           </h1>
 
           <p className="text-xs sm:text-sm text-[#A6A8AD] max-w-lg leading-relaxed mb-6">
-            PerfumerÃ­a importada 100% original, indumentaria streetwear seleccionada y accesorios de vanguardia.
+            Perfumería importada 100% original, indumentaria streetwear seleccionada y accesorios de vanguardia.
           </p>
 
           {/* Search bar */}
@@ -274,7 +285,7 @@ _Hola! Acabo de registrar el pedido #${orderId} en la web de Telephone Shop y qu
               placeholder="Buscar por marca o producto (ej: Chanel, Sauvage, Gorra, Cuero)..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#111318]/90 border border-white/10 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-[#E32636]"
+              className="w-full min-h-11 pl-10 pr-4 py-2.5 rounded-xl bg-[#111318]/90 border border-white/10 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-[#E32636]"
             />
           </div>
         </div>
@@ -306,10 +317,10 @@ _Hola! Acabo de registrar el pedido #${orderId} en la web de Telephone Shop y qu
           <div className="text-center py-16">
             <ShoppingBag className="w-12 h-12 text-gray-600 mx-auto mb-3 stroke-[1.5]" />
             <h3 className="text-sm font-bold text-white mb-1">No se encontraron productos</h3>
-            <p className="text-xs text-gray-400">Intenta buscar con otra palabra clave o selecciona otra categorÃ­a.</p>
+            <p className="text-xs text-gray-400">Intenta buscar con otra palabra clave o selecciona otra categoría.</p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+          <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-5">
             {filteredProducts.map((prod) => {
               const isAdded = addedProductId === prod.id;
               return (
@@ -342,7 +353,7 @@ _Hola! Acabo de registrar el pedido #${orderId} en la web de Telephone Shop y qu
                   </div>
 
                   {/* Product Info */}
-                  <div className="p-4 flex flex-col flex-1 justify-between">
+                  <div className="p-3 sm:p-4 flex flex-col flex-1 justify-between">
                     <div>
                       <h4 className="font-bold text-sm text-white group-hover:text-[#E32636] transition-colors line-clamp-1">
                         {prod.name}
@@ -352,17 +363,17 @@ _Hola! Acabo de registrar el pedido #${orderId} en la web de Telephone Shop y qu
                       </p>
                     </div>
 
-                    <div className="mt-4 pt-3 border-t border-white/[0.06] flex items-center justify-between">
+                    <div className="mt-3 sm:mt-4 pt-3 border-t border-white/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                       <div>
                         <span className="text-[10px] uppercase text-gray-500 block font-semibold">Precio</span>
-                        <span className="text-base font-extrabold text-white">
+                        <span className="text-sm sm:text-base font-extrabold text-white">
                           {formatPrice(prod.price)}
                         </span>
                       </div>
 
                       <button
                         onClick={() => handleAddToCart(prod)}
-                        className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all active:scale-95 ${
+                        className={`min-h-11 w-full sm:w-auto justify-center px-2 sm:px-3.5 py-2 rounded-xl text-[11px] sm:text-xs font-bold flex items-center gap-1.5 transition-all active:scale-95 ${
                           isAdded
                             ? 'bg-emerald-500 text-white'
                             : 'bg-[#E32636] hover:bg-[#d02030] text-white shadow-md shadow-[#E32636]/20'
@@ -393,11 +404,11 @@ _Hola! Acabo de registrar el pedido #${orderId} en la web de Telephone Shop y qu
       {/* Cart Drawer (WhatsApp Checkout Flow) */}
       {isCartOpen && (
         <div className="fixed inset-0 z-50 overflow-hidden bg-black/80 backdrop-blur-sm animate-fadeIn">
-          <div className="absolute inset-y-0 right-0 max-w-full flex pl-6 sm:pl-10">
-            <div className="w-screen max-w-md bg-[#0f141c] border-l border-white/[0.08] shadow-2xl flex flex-col justify-between">
+          <div className="absolute inset-y-0 right-0 w-full max-w-md">
+            <div className="h-full w-full bg-[#0f141c] border-l border-white/[0.08] shadow-2xl flex flex-col justify-between">
               
               {/* Drawer Header */}
-              <div className="px-6 py-4 border-b border-white/[0.08] flex items-center justify-between bg-black/40">
+              <div className="px-4 sm:px-6 py-4 border-b border-white/[0.08] flex items-center justify-between bg-black/40">
                 <div className="flex items-center gap-2.5">
                   <div className="icon-lg rounded-lg bg-[#E32636]/15 border border-[#E32636]/30 flex items-center justify-center text-[#E32636]">
                     <ShoppingBag className="icon-sm" />
@@ -409,20 +420,20 @@ _Hola! Acabo de registrar el pedido #${orderId} en la web de Telephone Shop y qu
                 </div>
                 <button
                   onClick={() => setIsCartOpen(false)}
-                  className="p-1.5 text-gray-400 hover:text-white rounded-lg hover:bg-white/5"
+                  className="min-h-11 min-w-11 p-2 text-gray-400 hover:text-white rounded-lg hover:bg-white/5"
                 >
                   <X className="icon-md" />
                 </button>
               </div>
 
               {/* Drawer Body */}
-              <div className="p-6 overflow-y-auto flex-1 space-y-6">
+              <div className="p-4 sm:p-6 pb-4 overflow-y-auto flex-1 space-y-6">
                 {cartItems.length === 0 ? (
                   <div className="text-center py-16">
                     <ShoppingBag className="w-14 h-14 text-gray-600 mx-auto mb-3 stroke-[1.2]" />
-                    <h4 className="text-sm font-semibold text-white mb-1">Tu carrito estÃ¡ vacÃ­o</h4>
+                    <h4 className="text-sm font-semibold text-white mb-1">Tu carrito está vacío</h4>
                     <p className="text-xs text-gray-400 max-w-xs mx-auto mb-6">
-                      ExplorÃ¡ nuestro catÃ¡logo y sumÃ¡ tus fragancias o prendas favoritas.
+                      Explorá nuestro catálogo y sumá tus fragancias o prendas favoritas.
                     </p>
                     <button
                       onClick={() => setIsCartOpen(false)}
@@ -456,14 +467,14 @@ _Hola! Acabo de registrar el pedido #${orderId} en la web de Telephone Shop y qu
                             <div className="flex items-center gap-2 mt-1.5">
                               <button
                                 onClick={() => handleUpdateQuantity(item.product.id, item.quantity - 1)}
-                                className="p-1 rounded bg-white/5 hover:bg-white/10 text-gray-300"
+                                className="min-h-11 min-w-11 p-2 rounded bg-white/5 hover:bg-white/10 text-gray-300"
                               >
                                 <Minus className="icon-sm" />
                               </button>
                               <span className="text-xs font-bold px-1.5">{item.quantity}</span>
                               <button
                                 onClick={() => handleUpdateQuantity(item.product.id, item.quantity + 1)}
-                                className="p-1 rounded bg-white/5 hover:bg-white/10 text-gray-300"
+                                className="min-h-11 min-w-11 p-2 rounded bg-white/5 hover:bg-white/10 text-gray-300"
                               >
                                 <Plus className="icon-sm" />
                               </button>
@@ -476,7 +487,7 @@ _Hola! Acabo de registrar el pedido #${orderId} en la web de Telephone Shop y qu
                             </span>
                             <button
                               onClick={() => handleUpdateQuantity(item.product.id, 0)}
-                              className="p-1 text-gray-500 hover:text-[#E32636] transition-colors mt-2"
+                              className="min-h-11 min-w-11 p-2 text-gray-500 hover:text-[#E32636] transition-colors mt-2"
                               title="Eliminar"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -496,7 +507,7 @@ _Hola! Acabo de registrar el pedido #${orderId} en la web de Telephone Shop y qu
                           <button
                             type="button"
                             onClick={() => setDeliveryType('local')}
-                            className={`p-3 rounded-xl border text-left transition-all ${
+                            className={`min-h-11 p-3 rounded-xl border text-left transition-all ${
                               deliveryType === 'local'
                                 ? 'bg-[#E32636]/15 border-[#E32636] text-white'
                                 : 'bg-[#08090B]/60 border-white/[0.06] text-gray-400'
@@ -509,13 +520,13 @@ _Hola! Acabo de registrar el pedido #${orderId} en la web de Telephone Shop y qu
                           <button
                             type="button"
                             onClick={() => setDeliveryType('envio')}
-                            className={`p-3 rounded-xl border text-left transition-all ${
+                            className={`min-h-11 p-3 rounded-xl border text-left transition-all ${
                               deliveryType === 'envio'
                                 ? 'bg-[#E32636]/15 border-[#E32636] text-white'
                                 : 'bg-[#08090B]/60 border-white/[0.06] text-gray-400'
                             }`}
                           >
-                            <span className="text-xs font-bold block">EnvÃ­o Moto / Correo</span>
+                            <span className="text-xs font-bold block">Envío Moto / Correo</span>
                             <span className="text-[10px] text-gray-400">+$3.500</span>
                           </button>
                         </div>
@@ -528,16 +539,16 @@ _Hola! Acabo de registrar el pedido #${orderId} en la web de Telephone Shop y qu
                         <input
                           type="text"
                           required
-                          placeholder="Ej: Marcelo FernÃ¡ndez"
+                          placeholder="Ej: Marcelo Fernández"
                           value={clientName}
                           onChange={(e) => setClientName(e.target.value)}
-                          className="w-full px-3 py-2 rounded-xl bg-[#08090B] border border-white/10 text-white text-xs focus:outline-none focus:border-[#E32636]"
+                          className="w-full min-h-11 px-3 py-2 rounded-xl bg-[#08090B] border border-white/10 text-white text-xs focus:outline-none focus:border-[#E32636]"
                         />
                       </div>
 
                       <div>
                         <label className="block text-xs font-semibold text-gray-300 mb-1">
-                          TelÃ©fono WhatsApp *
+                          Teléfono WhatsApp *
                         </label>
                         <input
                           type="tel"
@@ -545,22 +556,22 @@ _Hola! Acabo de registrar el pedido #${orderId} en la web de Telephone Shop y qu
                           placeholder="Ej: +54 9 11 9876-5432"
                           value={clientPhone}
                           onChange={(e) => setClientPhone(e.target.value)}
-                          className="w-full px-3 py-2 rounded-xl bg-[#08090B] border border-white/10 text-white text-xs focus:outline-none focus:border-[#E32636]"
+                          className="w-full min-h-11 px-3 py-2 rounded-xl bg-[#08090B] border border-white/10 text-white text-xs focus:outline-none focus:border-[#E32636]"
                         />
                       </div>
 
                       {deliveryType === 'envio' && (
                         <div>
                           <label className="block text-xs font-semibold text-gray-300 mb-1">
-                            DirecciÃ³n de Entrega *
+                            Dirección de Entrega *
                           </label>
                           <input
                             type="text"
                             required
-                            placeholder="Calle, NÃºmero, Piso/Depto, Localidad"
+                            placeholder="Calle, Número, Piso/Depto, Localidad"
                             value={clientAddress}
                             onChange={(e) => setClientAddress(e.target.value)}
-                            className="w-full px-3 py-2 rounded-xl bg-[#08090B] border border-white/10 text-white text-xs focus:outline-none focus:border-[#E32636]"
+                            className="w-full min-h-11 px-3 py-2 rounded-xl bg-[#08090B] border border-white/10 text-white text-xs focus:outline-none focus:border-[#E32636]"
                           />
                         </div>
                       )}
@@ -584,7 +595,7 @@ _Hola! Acabo de registrar el pedido #${orderId} en la web de Telephone Shop y qu
 
               {/* Drawer Footer with WHATSAPP ORDER BUTTON */}
               {cartItems.length > 0 && (
-                <div className="p-6 border-t border-white/[0.08] bg-black/40 space-y-3">
+                <div className="p-4 sm:p-6 pb-[max(1rem,env(safe-area-inset-bottom))] border-t border-white/[0.08] bg-black/40 space-y-3">
                   <div className="space-y-1.5 text-xs">
                     <div className="flex justify-between text-gray-400">
                       <span>Subtotal</span>
@@ -592,7 +603,7 @@ _Hola! Acabo de registrar el pedido #${orderId} en la web de Telephone Shop y qu
                     </div>
                     {deliveryType === 'envio' && (
                       <div className="flex justify-between text-gray-400">
-                        <span>EnvÃ­o (Pilar)</span>
+                        <span>Envío (Pilar)</span>
                         <span>{formatPrice(deliveryCost)}</span>
                       </div>
                     )}
@@ -606,10 +617,10 @@ _Hola! Acabo de registrar el pedido #${orderId} en la web de Telephone Shop y qu
                     <div className="p-3 rounded-xl bg-[#E32636]/10 border border-[#E32636]/30 text-left">
                       <div className="flex items-center gap-2 text-[#E32636] font-bold text-xs uppercase mb-1">
                         <Check className="icon-sm" />
-                        <span>Â¡Pedido #{confirmedOrderId} guardado!</span>
+                        <span>¡Pedido #{confirmedOrderId} guardado!</span>
                       </div>
                       <p className="text-[10px] text-gray-300">
-                        Los datos se registraron en el sistema y se abriÃ³ WhatsApp para la coordinaciÃ³n del pago y entrega.
+                        Los datos se registraron en el sistema y se abrió WhatsApp para la coordinación del pago y entrega.
                       </p>
                     </div>
                   )}
@@ -632,7 +643,7 @@ _Hola! Acabo de registrar el pedido #${orderId} en la web de Telephone Shop y qu
                   </button>
 
                   <p className="text-[10px] text-gray-500 text-center">
-                    Se abrirÃ¡ WhatsApp con el detalle completo de tus productos y datos para coordinar el pago.
+                    Se abrirá WhatsApp con el detalle completo de tus productos y datos para coordinar el pago.
                   </p>
                 </div>
               )}
@@ -644,7 +655,7 @@ _Hola! Acabo de registrar el pedido #${orderId} en la web de Telephone Shop y qu
 
       {/* Compact Footer */}
       <footer className="w-full bg-[#08090B] border-t border-white/[0.08] py-6 px-6 text-center text-xs text-gray-500">
-        <p>Telephone Shop Â· Exclusivo en Complejo Pakova. Â© {new Date().getFullYear()}</p>
+        <p>Telephone Shop · Exclusivo en Complejo Pakova. © {new Date().getFullYear()}</p>
       </footer>
 
     </div>

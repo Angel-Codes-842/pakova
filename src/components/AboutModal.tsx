@@ -1,7 +1,8 @@
 ﻿'use client';
 
 import React from 'react';
-import { X, MapPin, Clock, Phone, Mail, Award, CheckCircle } from 'lucide-react';
+import { X, MapPin, Clock, Phone, CheckCircle } from 'lucide-react';
+import { createWhatsAppUrl } from '@/utils/whatsapp';
 
 interface AboutModalProps {
   isOpen: boolean;
@@ -26,10 +27,10 @@ export const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose, type })
             </div>
             <div>
               <h3 className="text-lg font-bold text-white font-display">
-                {type === 'about' ? 'Sobre el Concepto Pakova' : 'Contacto y UbicaciÃ³n'}
+                {type === 'about' ? 'Sobre el Concepto Pakova' : 'Contacto y Ubicación'}
               </h3>
               <p className="text-xs text-gray-400">
-                {type === 'about' ? 'Tres experiencias de primer nivel en un solo lugar' : 'Te esperamos de Lunes a SÃ¡bados'}
+                {type === 'about' ? 'Tres experiencias de primer nivel en un solo lugar' : 'Te esperamos de Lunes a Sábados'}
               </p>
             </div>
           </div>
@@ -48,7 +49,7 @@ export const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose, type })
               <div className="p-4 rounded-2xl bg-white/[0.02] border border-white/5">
                 <h4 className="font-bold text-white text-base mb-2">Una experiencia integral para tu estilo y tu tiempo</h4>
                 <p className="text-xs text-gray-300 leading-relaxed">
-                  Pakova nace con una premisa simple pero revolucionaria: <strong>optimizar el tiempo de una misma persona en un solo lugar premium</strong>. Ya no necesitÃ¡s coordinar dÃ­as separados para lavar el auto, cortarte el pelo y buscar ese perfume importado o prenda que querÃ­as.
+                  Pakova nace con una premisa simple pero revolucionaria: <strong>optimizar el tiempo de una misma persona en un solo lugar premium</strong>. Ya no necesitás coordinar días separados para lavar el auto, cortarte el pelo y buscar ese perfume importado o prenda que querías.
                 </p>
               </div>
 
@@ -56,7 +57,7 @@ export const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose, type })
                 <div className="p-3.5 rounded-xl bg-cyan-950/20 border border-cyan-500/30">
                   <span className="text-cyan-400 font-bold text-xs block mb-1">Pakova Car Wash</span>
                   <p className="text-[11px] text-gray-400">
-                    Tratamientos de detailing, cerÃ¡micos y lavado integral con insumos importados.
+                    Tratamientos de detailing, cerámicos y lavado integral con insumos importados.
                   </p>
                 </div>
                 <div className="p-3.5 rounded-xl bg-rose-950/20 border border-rose-500/30">
@@ -68,7 +69,7 @@ export const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose, type })
                 <div className="p-3.5 rounded-xl bg-amber-950/20 border border-amber-500/30">
                   <span className="text-amber-400 font-bold text-xs block mb-1">Pakova Barber</span>
                   <p className="text-[11px] text-gray-400">
-                    Sillones de cuero premium, rituales de afeitado con toallas calientes y bebida de cortesÃ­a.
+                    Sillones de cuero premium y rituales de afeitado con toallas calientes.
                   </p>
                 </div>
               </div>
@@ -76,11 +77,7 @@ export const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose, type })
               <div className="space-y-2 text-xs">
                 <div className="flex items-center gap-2 text-gray-300">
                   <CheckCircle className="icon-sm text-emerald-400 shrink-0" />
-                  <span>Ambiente climatizado con barra de cafÃ© de especialidad y bebidas.</span>
-                </div>
-                <div className="flex items-center gap-2 text-gray-300">
-                  <CheckCircle className="icon-sm text-emerald-400 shrink-0" />
-                  <span>Sistema de turnos unificado: agendÃ¡ tu corte mientras lavan tu coche.</span>
+                  <span>Sistema de turnos unificado: agendá tu corte mientras lavan tu coche.</span>
                 </div>
                 <div className="flex items-center gap-2 text-gray-300">
                   <CheckCircle className="icon-sm text-emerald-400 shrink-0" />
@@ -94,7 +91,7 @@ export const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose, type })
                 <div className="flex items-start gap-3 p-3.5 rounded-xl bg-white/[0.02] border border-white/5">
                   <MapPin className="icon-md text-cyan-400 shrink-0 mt-0.5" />
                   <div>
-                    <h5 className="font-bold text-white text-xs">DirecciÃ³n y Predio</h5>
+                    <h5 className="font-bold text-white text-xs">Dirección y Predio</h5>
                     <p className="text-xs text-gray-400 mt-0.5">Av. Principal 1420 (Complejo Pakova)</p>
                     <span className="text-[11px] text-gray-500">Estacionamiento exclusivo para clientes.</span>
                   </div>
@@ -103,8 +100,8 @@ export const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose, type })
                 <div className="flex items-start gap-3 p-3.5 rounded-xl bg-white/[0.02] border border-white/5">
                   <Clock className="icon-md text-amber-400 shrink-0 mt-0.5" />
                   <div>
-                    <h5 className="font-bold text-white text-xs">Horarios de AtenciÃ³n</h5>
-                    <p className="text-xs text-gray-400 mt-0.5">Lunes a SÃ¡bados: 08:30 a 20:30 hs</p>
+                    <h5 className="font-bold text-white text-xs">Horarios de Atención</h5>
+                    <p className="text-xs text-gray-400 mt-0.5">Lunes a Sábados: 08:30 a 20:30 hs</p>
                     <span className="text-[11px] text-gray-500">Domingos y feriados: Cerrado.</span>
                   </div>
                 </div>
@@ -112,28 +109,20 @@ export const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose, type })
                 <div className="flex items-start gap-3 p-3.5 rounded-xl bg-white/[0.02] border border-white/5">
                   <Phone className="icon-md text-emerald-400 shrink-0 mt-0.5" />
                   <div>
-                    <h5 className="font-bold text-white text-xs">AtenciÃ³n TelefÃ³nica & WhatsApp</h5>
-                    <p className="text-xs text-gray-400 mt-0.5">+54 9 11 1234-5678</p>
+                    <h5 className="font-bold text-white text-xs">Atención Telefónica & WhatsApp</h5>
+                    <p className="text-xs text-gray-400 mt-0.5">+595 972 995 266</p>
                     <span className="text-[11px] text-gray-500">Respuestas en menos de 10 minutos en horario comercial.</span>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-3 p-3.5 rounded-xl bg-white/[0.02] border border-white/5">
-                  <Mail className="icon-md text-rose-400 shrink-0 mt-0.5" />
-                  <div>
-                    <h5 className="font-bold text-white text-xs">Correo ElectrÃ³nico</h5>
-                    <p className="text-xs text-gray-400 mt-0.5">contacto@pakova.com</p>
                   </div>
                 </div>
               </div>
 
               <div className="p-4 rounded-xl bg-emerald-950/20 border border-emerald-500/30 flex items-center justify-between">
                 <div>
-                  <span className="font-bold text-white text-xs block">Â¿QuerÃ©s hacer una consulta directa?</span>
+                  <span className="font-bold text-white text-xs block">¿Querés hacer una consulta directa?</span>
                   <span className="text-[11px] text-gray-400">Escribinos a nuestro WhatsApp comercial.</span>
                 </div>
                 <a
-                  href="https://wa.me/5491112345678"
+                  href={createWhatsAppUrl('Hola Pakova! Quisiera hacer una consulta.')}
                   target="_blank"
                   rel="noreferrer"
                   className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs"

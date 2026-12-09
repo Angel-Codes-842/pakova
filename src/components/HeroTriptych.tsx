@@ -1,12 +1,14 @@
 ﻿'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   Calendar,
   ShoppingBag,
   ArrowRight,
+  ChevronLeft,
+  ChevronRight,
   Droplets,
   Sparkles,
   ShieldCheck,
@@ -20,9 +22,21 @@ export const HeroTriptych: React.FC = () => {
   const router = useRouter();
   const [activeHover, setActiveHover] = useState<'carwash' | 'shop' | 'barber' | null>(null);
   const [mobileTab, setMobileTab] = useState<'carwash' | 'shop' | 'barber'>('carwash');
+  const touchStartX = useRef<number | null>(null);
+  const mobileTabs = ['carwash', 'shop', 'barber'] as const;
+  const mobileTabLabels = {
+    carwash: 'Car Wash',
+    shop: 'Tienda',
+    barber: 'Barbería',
+  };
+  const changeMobileTab = (direction: -1 | 1) => {
+    const currentIndex = mobileTabs.indexOf(mobileTab);
+    const nextIndex = (currentIndex + direction + mobileTabs.length) % mobileTabs.length;
+    setMobileTab(mobileTabs[nextIndex]);
+  };
 
   return (
-    <section className="relative w-full min-h-[calc(100vh-125px)] lg:h-[calc(100vh-125px)] bg-[#08090B] overflow-hidden select-none flex flex-col justify-stretch">
+    <section className="relative w-full min-h-0 lg:min-h-[calc(100vh-125px)] lg:h-[calc(100vh-125px)] bg-[#08090B] overflow-hidden select-none flex flex-col justify-stretch">
       
       {/* ========================================================================= */}
       {/* DESKTOP VIEW (>= 1024px): 3 Slanted Panels with Dedicated Page Links       */}
@@ -50,7 +64,7 @@ export const HeroTriptych: React.FC = () => {
             }`}
             style={{
               backgroundImage: `url('/images/photo-carwash.jpg')`,
-              backgroundPosition: 'center 15%',
+              backgroundPosition: 'center 80%',
             }}
           />
           {/* Dark Vignette */}
@@ -112,7 +126,7 @@ export const HeroTriptych: React.FC = () => {
             }`}
             style={{
               backgroundImage: `url('/images/photo-barber.jpg')`,
-              backgroundPosition: 'center 15%',
+              backgroundPosition: 'center 30%',
             }}
           />
           {/* Dark Vignette */}
@@ -189,7 +203,7 @@ export const HeroTriptych: React.FC = () => {
 
               {/* Slogan */}
               <h3 className="text-xs sm:text-sm font-semibold tracking-widest text-[#F5F5F5] uppercase mb-5 leading-tight">
-                Tu vehÃ­culo, como nuevo
+                Tu vehículo, como nuevo
               </h3>
 
               {/* 3 Featured Services */}
@@ -209,7 +223,7 @@ export const HeroTriptych: React.FC = () => {
                 <div className="flex flex-col items-center py-2 px-1 rounded-lg bg-[#111318]/75 border border-white/[0.06] backdrop-blur-sm">
                   <ShieldCheck className="w-3.5 h-3.5 text-[#20BFFF] mb-1 stroke-[1.5]" />
                   <span className="text-[10px] font-medium text-gray-200 tracking-tight text-center leading-tight">
-                    ProtecciÃ³n
+                    Protección
                   </span>
                 </div>
               </div>
@@ -303,7 +317,7 @@ export const HeroTriptych: React.FC = () => {
 
               {/* Slogan */}
               <h3 className="text-xs sm:text-sm font-semibold tracking-widest text-[#F5F5F5] uppercase mb-5 leading-tight">
-                Estilo, precisiÃ³n y confianza
+                Estilo, precisión y confianza
               </h3>
 
               {/* 3 Featured Services */}
@@ -347,12 +361,25 @@ export const HeroTriptych: React.FC = () => {
       {/* ========================================================================= */}
       {/* MOBILE / TABLET VIEW (< 1024px): Responsive Cards with Selector Tabs       */}
       {/* ========================================================================= */}
-      <div className="block lg:hidden w-full px-4 py-6">
+      <div className="block lg:hidden w-full px-3 sm:px-4 py-3 sm:py-4">
         
 
 
         {/* Selected Experience Card */}
-        <div className="relative rounded-2xl overflow-hidden border border-white/10 bg-[#0d1219] shadow-2xl min-h-[520px] flex flex-col justify-end p-6">
+        <div
+          className="relative rounded-2xl overflow-hidden border border-white/10 bg-[#0d1219] shadow-2xl min-h-[370px] sm:min-h-[440px] flex flex-col justify-end p-4 sm:p-5 touch-pan-y"
+          onTouchStart={(event) => {
+            touchStartX.current = event.changedTouches[0].clientX;
+          }}
+          onTouchEnd={(event) => {
+            if (touchStartX.current === null) return;
+            const swipeDistance = event.changedTouches[0].clientX - touchStartX.current;
+            if (Math.abs(swipeDistance) > 50) {
+              changeMobileTab(swipeDistance < 0 ? 1 : -1);
+            }
+            touchStartX.current = null;
+          }}
+        >
           
           {mobileTab === 'carwash' && (
             <>
@@ -360,7 +387,7 @@ export const HeroTriptych: React.FC = () => {
                 className="absolute inset-0 bg-cover"
                 style={{
                   backgroundImage: `url('/images/photo-carwash.jpg')`,
-                  backgroundPosition: 'center 15%',
+                  backgroundPosition: 'center 80%',
                 }}
               />
               <div className="absolute inset-0 bg-gradient-to-t from-[#08090B] via-[#08090B]/80 to-[#08090B]/30" />
@@ -372,7 +399,7 @@ export const HeroTriptych: React.FC = () => {
                   className="h-24 w-auto object-contain mb-3 drop-shadow-2xl"
                 />
                 <h3 className="text-sm font-semibold tracking-wider text-[#F5F5F5] uppercase mb-4">
-                  Tu vehÃ­culo, como nuevo
+                  Tu vehículo, como nuevo
                 </h3>
                 <div className="grid grid-cols-3 gap-2 w-full mb-6">
                   <div className="flex flex-col items-center py-2 px-1 rounded-lg bg-[#111318]/80 border border-white/[0.06]">
@@ -385,7 +412,7 @@ export const HeroTriptych: React.FC = () => {
                   </div>
                   <div className="flex flex-col items-center py-2 px-1 rounded-lg bg-[#111318]/80 border border-white/[0.06]">
                     <ShieldCheck className="w-3.5 h-3.5 text-[#20BFFF] mb-1" />
-                    <span className="text-[10px] text-gray-200">ProtecciÃ³n</span>
+                    <span className="text-[10px] text-gray-200">Protección</span>
                   </div>
                 </div>
                 <Link
@@ -454,7 +481,7 @@ export const HeroTriptych: React.FC = () => {
                 className="absolute inset-0 bg-cover"
                 style={{
                   backgroundImage: `url('/images/photo-barber.jpg')`,
-                  backgroundPosition: 'center 15%',
+                  backgroundPosition: 'center 30%',
                 }}
               />
               <div className="absolute inset-0 bg-gradient-to-t from-[#08090B] via-[#08090B]/80 to-[#08090B]/30" />
@@ -466,7 +493,7 @@ export const HeroTriptych: React.FC = () => {
                   className="h-24 w-auto object-contain mb-3 drop-shadow-2xl"
                 />
                 <h3 className="text-sm font-semibold tracking-wider text-[#F5F5F5] uppercase mb-4">
-                  Estilo, precisiÃ³n y confianza
+                  Estilo, precisión y confianza
                 </h3>
                 <div className="grid grid-cols-3 gap-2 w-full mb-6">
                   <div className="flex flex-col items-center py-2 px-1 rounded-lg bg-[#111318]/80 border border-white/[0.06]">
@@ -495,6 +522,39 @@ export const HeroTriptych: React.FC = () => {
           )}
 
         </div>
+
+        <nav className="flex items-center justify-center gap-3 pt-3" aria-label="Carrusel de negocios">
+          <button
+            type="button"
+            onClick={() => changeMobileTab(-1)}
+            className="min-h-11 min-w-11 p-2 rounded-full border border-white/10 text-gray-300 hover:bg-white/10 transition-colors"
+            aria-label="Negocio anterior"
+          >
+            <ChevronLeft className="w-4 h-4" />
+          </button>
+          <div className="flex items-center gap-2" role="group" aria-label="Seleccionar negocio">
+            {mobileTabs.map((tab) => (
+              <button
+                key={tab}
+                type="button"
+                aria-pressed={mobileTab === tab}
+                aria-label={mobileTabLabels[tab]}
+                onClick={() => setMobileTab(tab)}
+                className={`min-h-11 min-w-11 flex items-center justify-center after:block after:h-2.5 after:rounded-full after:transition-all ${
+                  mobileTab === tab ? 'after:w-7 after:bg-white' : 'after:w-2.5 after:bg-white/35 hover:after:bg-white/60'
+                }`}
+              />
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={() => changeMobileTab(1)}
+            className="min-h-11 min-w-11 p-2 rounded-full border border-white/10 text-gray-300 hover:bg-white/10 transition-colors"
+            aria-label="Negocio siguiente"
+          >
+            <ChevronRight className="w-4 h-4" />
+          </button>
+        </nav>
 
       </div>
 

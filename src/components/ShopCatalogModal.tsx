@@ -26,7 +26,7 @@ export const ShopCatalogModal: React.FC<ShopCatalogModalProps> = ({
   if (!isOpen) return null;
 
   const categories = [
-    { id: 'todos', label: 'Todo el CatÃ¡logo' },
+    { id: 'todos', label: 'Todo el Catálogo' },
     { id: 'perfumes', label: 'Perfumes Originales' },
     { id: 'ropa', label: 'Ropa & Streetwear' },
     { id: 'accesorios', label: 'Accesorios & Billeteras' },
@@ -63,7 +63,7 @@ export const ShopCatalogModal: React.FC<ShopCatalogModalProps> = ({
                 </span>
               </div>
               <p className="text-xs text-gray-400">
-                Perfumes de diseÃ±ador, indumentaria, accesorios y cuidado premium
+                Perfumes de diseñador, indumentaria, accesorios y cuidado premium
               </p>
             </div>
           </div>
@@ -180,12 +180,12 @@ export const ShopCatalogModal: React.FC<ShopCatalogModalProps> = ({
 
         {/* Footer Note */}
         <div className="px-6 py-3 border-t border-white/10 bg-black/40 flex items-center justify-between text-xs text-gray-400">
-          <span>ðŸ“¦ Retiro inmediato en el local mientras te atienden en la barberÃ­a o carwash.</span>
+          <span>📦 Retiro inmediato en el local mientras te atienden en la barbería o carwash.</span>
           <button
             onClick={onOpenCart}
             className="text-rose-400 hover:underline font-semibold"
           >
-            Ir al Carrito â†’
+            Ir al Carrito →
           </button>
         </div>
 

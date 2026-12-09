@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { X, Trash2, ShoppingBag, Plus, Minus, ArrowRight, CheckCircle2, Phone } from 'lucide-react';
 import { CartItem } from '@/types';
+import { createWhatsAppUrl } from '@/utils/whatsapp';
 
 interface CartDrawerProps {
   isOpen: boolean;
@@ -45,11 +46,11 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 overflow-hidden bg-black/70 backdrop-blur-sm animate-fadeIn">
-      <div className="absolute inset-y-0 right-0 max-w-full flex pl-10">
-        <div className="w-screen max-w-md bg-[#0f141c] border-l border-white/10 shadow-2xl flex flex-col justify-between">
+      <div className="absolute inset-y-0 right-0 w-full max-w-md">
+        <div className="h-full w-full bg-[#0f141c] border-l border-white/10 shadow-2xl flex flex-col justify-between">
           
           {/* Header */}
-          <div className="px-6 py-5 border-b border-white/10 flex items-center justify-between bg-black/30">
+          <div className="px-4 sm:px-6 py-4 sm:py-5 border-b border-white/10 flex items-center justify-between bg-black/30">
             <div className="flex items-center gap-3">
               <div className="w-9 h-9 rounded-xl bg-rose-500/20 border border-rose-500/30 flex items-center justify-center text-rose-400">
                 <ShoppingBag className="icon-md" />
@@ -58,22 +59,22 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
             </div>
             <button
               onClick={onClose}
-              className="p-2 text-gray-400 hover:text-white rounded-xl hover:bg-white/5 transition-colors"
+              className="min-h-11 min-w-11 p-2 text-gray-400 hover:text-white rounded-xl hover:bg-white/5 transition-colors"
             >
               <X className="icon-md" />
             </button>
           </div>
 
           {/* Body */}
-          <div className="p-6 overflow-y-auto flex-1">
+          <div className="p-4 sm:p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] overflow-y-auto flex-1">
             {isOrdered ? (
               <div className="text-center py-10">
                 <div className="w-16 h-16 rounded-full bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400 mx-auto mb-4 animate-bounce">
                   <CheckCircle2 className="icon-lg" />
                 </div>
-                <h4 className="text-xl font-bold text-white mb-2">Â¡Pedido Realizado!</h4>
+                <h4 className="text-xl font-bold text-white mb-2">¡Pedido Realizado!</h4>
                 <p className="text-xs text-gray-400 mb-6">
-                  Hemos preparado tu pedido. Puedes retirarlo en el mostrador de Pakova o te lo enviamos segÃºn lo solicitado.
+                  Hemos preparado tu pedido. Puedes retirarlo en el mostrador de Pakova o te lo enviamos según lo solicitado.
                 </p>
                 <div className="p-4 rounded-xl bg-black/40 border border-white/10 text-left text-xs space-y-2 mb-6">
                   <div className="flex justify-between">
@@ -83,7 +84,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   <div className="flex justify-between">
                     <span className="text-gray-400">Modalidad:</span>
                     <span className="text-rose-300 font-semibold">
-                      {deliveryType === 'local' ? 'Retiro en Pakova' : 'EnvÃ­o a domicilio'}
+                      {deliveryType === 'local' ? 'Retiro en Pakova' : 'Envío a domicilio'}
                     </span>
                   </div>
                   <div className="flex justify-between pt-2 border-t border-white/5">
@@ -94,7 +95,9 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
                 <div className="space-y-3">
                   <a
-                    href={`https://wa.me/5491112345678?text=Hola%20Telephone%20Shop!%20Hice%20un%20pedido%20de%20${items.length}%20productos%20por%20$${total}%20a%20nombre%20de%20${clientName}`}
+                    href={createWhatsAppUrl(
+                      `Hola Telephone Shop! Hice un pedido de ${items.length} productos por Gs. ${total} a nombre de ${clientName}.`
+                    )}
                     target="_blank"
                     rel="noreferrer"
                     className="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs flex items-center justify-center gap-2 transition-all shadow-lg"
@@ -113,15 +116,15 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
             ) : items.length === 0 ? (
               <div className="text-center py-16 flex flex-col items-center">
                 <ShoppingBag className="w-16 h-16 text-gray-600 mb-4 stroke-[1.2]" />
-                <h4 className="text-base font-semibold text-white mb-1">Tu carrito estÃ¡ vacÃ­o</h4>
+                <h4 className="text-base font-semibold text-white mb-1">Tu carrito está vacío</h4>
                 <p className="text-xs text-gray-400 max-w-xs mb-6">
-                  ExplorÃ¡ nuestro catÃ¡logo de perfumes importados, prendas de diseÃ±o y productos para el cuidado de tu vehÃ­culo y estilo.
+                  Explorá nuestro catálogo de perfumes importados, prendas de diseño y productos para el cuidado de tu vehículo y estilo.
                 </p>
                 <button
                   onClick={onClose}
                   className="px-6 py-2.5 rounded-xl bg-rose-500 text-white font-bold text-xs uppercase tracking-wider hover:bg-rose-600 transition-all shadow-md shadow-rose-500/20"
                 >
-                  Ver CatÃ¡logo
+                  Ver Catálogo
                 </button>
               </div>
             ) : (
@@ -149,14 +152,14 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                         <div className="flex items-center gap-2 mt-2">
                           <button
                             onClick={() => onUpdateQuantity(item.product.id, item.quantity - 1)}
-                            className="p-1 rounded-md bg-white/5 hover:bg-white/10 text-gray-300"
+                            className="min-h-11 min-w-11 p-2 rounded-md bg-white/5 hover:bg-white/10 text-gray-300"
                           >
                             <Minus className="icon-sm" />
                           </button>
                           <span className="text-xs font-bold px-2">{item.quantity}</span>
                           <button
                             onClick={() => onUpdateQuantity(item.product.id, item.quantity + 1)}
-                            className="p-1 rounded-md bg-white/5 hover:bg-white/10 text-gray-300"
+                            className="min-h-11 min-w-11 p-2 rounded-md bg-white/5 hover:bg-white/10 text-gray-300"
                           >
                             <Plus className="icon-sm" />
                           </button>
@@ -169,7 +172,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                         </span>
                         <button
                           onClick={() => onUpdateQuantity(item.product.id, 0)}
-                          className="p-1.5 text-gray-500 hover:text-rose-400 transition-colors mt-2"
+                          className="min-h-11 min-w-11 p-2 text-gray-500 hover:text-rose-400 transition-colors mt-2"
                         >
                           <Trash2 className="icon-sm" />
                         </button>
@@ -187,7 +190,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     <button
                       type="button"
                       onClick={() => setDeliveryType('local')}
-                      className={`p-3 rounded-xl border text-xs font-semibold text-left transition-all ${
+                      className={`min-h-11 p-3 rounded-xl border text-xs font-semibold text-left transition-all ${
                         deliveryType === 'local'
                           ? 'bg-rose-500/20 border-rose-500 text-rose-300'
                           : 'bg-white/[0.02] border-white/10 text-gray-400'
@@ -199,13 +202,13 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     <button
                       type="button"
                       onClick={() => setDeliveryType('envio')}
-                      className={`p-3 rounded-xl border text-xs font-semibold text-left transition-all ${
+                      className={`min-h-11 p-3 rounded-xl border text-xs font-semibold text-left transition-all ${
                         deliveryType === 'envio'
                           ? 'bg-rose-500/20 border-rose-500 text-rose-300'
                           : 'bg-white/[0.02] border-white/10 text-gray-400'
                       }`}
                     >
-                      <div className="font-bold">EnvÃ­o Moto / Correo</div>
+                      <div className="font-bold">Envío Moto / Correo</div>
                       <div className="text-[10px] text-gray-400 mt-0.5">+$3.500</div>
                     </button>
                   </div>
@@ -223,7 +226,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-gray-300 mb-1">TelÃ©fono WhatsApp *</label>
+                    <label className="block text-xs font-semibold text-gray-300 mb-1">Teléfono WhatsApp *</label>
                     <input
                       type="tel"
                       required
@@ -236,11 +239,11 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
                   {deliveryType === 'envio' && (
                     <div>
-                      <label className="block text-xs font-semibold text-gray-300 mb-1">DirecciÃ³n de Entrega *</label>
+                      <label className="block text-xs font-semibold text-gray-300 mb-1">Dirección de Entrega *</label>
                       <input
                         type="text"
                         required
-                        placeholder="Calle, NÃºmero, Piso/Depto, Localidad"
+                        placeholder="Calle, Número, Piso/Depto, Localidad"
                         value={address}
                         onChange={(e) => setAddress(e.target.value)}
                         className="w-full px-3 py-2 rounded-xl bg-black/50 border border-white/15 text-white text-xs focus:outline-none focus:border-rose-400"
@@ -255,7 +258,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     </div>
                     {deliveryType === 'envio' && (
                       <div className="flex justify-between text-gray-400">
-                        <span>Costo de EnvÃ­o</span>
+                        <span>Costo de Envío</span>
                         <span>${deliveryCost.toLocaleString('es-AR')}</span>
                       </div>
                     )}
