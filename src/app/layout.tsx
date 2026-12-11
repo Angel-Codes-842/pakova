@@ -86,6 +86,20 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{
             __html: JSON.stringify({
               '@context': 'https://schema.org',
+              '@type': 'WebSite',
+              '@id': siteUrl ? new URL('/#website', siteUrl).toString() : undefined,
+              url: siteUrl?.toString(),
+              name: 'Pakova',
+              alternateName: 'Pakova Service',
+              inLanguage: 'es-PY',
+            }).replace(/</g, '\\u003c'),
+          }}
+        />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              '@context': 'https://schema.org',
               '@type': 'LocalBusiness',
               '@id': siteUrl ? new URL('/#business', siteUrl).toString() : undefined,
               name: 'Pakova',
