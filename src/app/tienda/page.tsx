@@ -22,24 +22,39 @@ import { STORE_PRODUCTS } from '@/data/mockData';
 import { CartItem, Product } from '@/types';
 import { createWhatsAppUrl, formatPrice } from '@/utils/whatsapp';
 import { getStoredProducts, saveShopOrder } from '@/lib/adminStore';
-import { isSupabaseConfigured } from '@/lib/supabase';
+import { getActiveShopProducts, isSupabaseConfigured } from '@/lib/supabase';
 import { submitPublicForm } from '@/lib/publicSubmissions';
 import { TurnstileField } from '@/components/TurnstileField';
 
 export default function TiendaPage() {
   const [products, setProducts] = useState<Product[]>(STORE_PRODUCTS);
+  const [catalogError, setCatalogError] = useState<string | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string>('todos');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
   const [isCartOpen, setIsCartOpen] = useState<boolean>(false);
   const [addedProductId, setAddedProductId] = useState<string | null>(null);
 
-  // Load products from store
+  // Load the public catalog from Supabase when configured.
   useEffect(() => {
-    const loaded = getStoredProducts();
-    if (loaded && loaded.length > 0) {
-      setProducts(loaded);
+    let active = true;
+    if (isSupabaseConfigured) {
+      setProducts([]);
+      void getActiveShopProducts()
+        .then((loaded) => {
+          if (active) setProducts(loaded);
+        })
+        .catch((error) => {
+          console.error('Error al cargar productos de Supabase:', error);
+          if (active) setCatalogError('No se pudo cargar el catálogo. Inténtalo de nuevo más tarde.');
+        });
+    } else {
+      setProducts(getStoredProducts());
     }
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   // Checkout form
@@ -157,6 +172,10 @@ export default function TiendaPage() {
         subtotal: item.product.price * item.quantity,
       }));
 
+      let confirmedItems = orderItemsToSave;
+      let confirmedSubtotal = subtotal;
+      let confirmedDeliveryCost = deliveryCost;
+      let confirmedTotal = total;
       const order = {
         id: orderId,
         client_name: clientName.trim(),
@@ -170,11 +189,19 @@ export default function TiendaPage() {
         notes: clientNotes.trim() || undefined,
       };
       if (isSupabaseConfigured) {
-        await submitPublicForm(
+        const saved = await submitPublicForm<{
+          order: { subtotal: number; delivery_cost: number; total: number };
+          items: typeof orderItemsToSave;
+        }>(
           'tienda',
           { ...order, items: orderItemsToSave },
-          turnstileToken
+          turnstileToken,
         );
+        if (!saved) throw new Error('El servidor no devolvió los precios confirmados.');
+        confirmedItems = saved.items;
+        confirmedSubtotal = saved.order.subtotal;
+        confirmedDeliveryCost = saved.order.delivery_cost;
+        confirmedTotal = saved.order.total;
       } else if (process.env.NODE_ENV === 'production') {
         throw new Error('Los pedidos no están disponibles porque falta configurar Supabase.');
       } else {
@@ -188,11 +215,14 @@ export default function TiendaPage() {
       setConfirmedOrderId(orderId);
 
       const itemsSummary = cartItems
-        .map(
-          (item, idx) =>
-            `${idx + 1}. *${item.product.name}*\n   • Cantidad: ${item.quantity} | Subtotal: ${formatPrice(
-              item.product.price * item.quantity
-            )}`
+        .map((item, idx) => {
+          const confirmed = confirmedItems.find((saved) => saved.product_id === item.product.id);
+          const unitPrice = confirmed?.unit_price ?? item.product.price;
+          const itemName = confirmed?.product_name ?? item.product.name;
+          return `${idx + 1}. *${itemName}*\n   • Cantidad: ${item.quantity} | Subtotal: ${formatPrice(
+            unitPrice * item.quantity,
+          )}`;
+        }
         )
         .join('\n');
 
@@ -208,8 +238,8 @@ ${deliveryType === 'envio' && clientAddress.trim() ? `• *Dirección de Entrega
 ${itemsSummary}
 
 -----------------------------------------
-• *Subtotal:* ${formatPrice(subtotal)}
-${deliveryType === 'envio' ? `• *Envío:* Gs. 15.000\n` : ''}• *TOTAL FINAL:* ${formatPrice(total)}
+• *Subtotal:* ${formatPrice(confirmedSubtotal)}
+${confirmedDeliveryCost > 0 ? `• *Envío:* ${formatPrice(confirmedDeliveryCost)}\n` : ''}• *TOTAL FINAL:* ${formatPrice(confirmedTotal)}
 ${clientNotes.trim() ? `• *Notas:* ${clientNotes.trim()}\n` : ''}-----------------------------------------
 _Hola! Acabo de registrar el pedido #${orderId} en la web de Telephone Shop y quiero coordinar el pago/entrega._
 `.trim();
@@ -338,8 +368,12 @@ _Hola! Acabo de registrar el pedido #${orderId} en la web de Telephone Shop y qu
         {filteredProducts.length === 0 ? (
           <div className="text-center py-16">
             <ShoppingBag className="w-12 h-12 text-gray-600 mx-auto mb-3 stroke-[1.5]" />
-            <h3 className="text-sm font-bold text-white mb-1">No se encontraron productos</h3>
-            <p className="text-xs text-gray-400">Intenta buscar con otra palabra clave o selecciona otra categoría.</p>
+            <h3 className="text-sm font-bold text-white mb-1">
+              {catalogError ? 'Catálogo no disponible' : 'No se encontraron productos'}
+            </h3>
+            <p className="text-xs text-gray-400">
+              {catalogError || 'Intenta buscar con otra palabra clave o selecciona otra categoría.'}
+            </p>
           </div>
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-5">

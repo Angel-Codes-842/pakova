@@ -88,6 +88,9 @@ import {
   getActiveBarberStaff,
   saveBarberStaffToSupabase,
   deleteBarberStaffFromSupabase,
+  getShopProducts,
+  saveShopProductToSupabase,
+  deleteShopProductFromSupabase,
 } from '@/lib/supabase';
 import { Product, CarwashService, BarberService, BarberStaff } from '@/types';
 import { formatPrice } from '@/utils/whatsapp';
@@ -145,11 +148,11 @@ export default function AdminDashboardPage() {
 
   // Load all data
   const reloadData = useCallback(() => {
-    setProducts(getStoredProducts());
     setSettings(getBusinessSettings());
     setClients(getUnifiedClients());
 
     if (isSupabaseConfigured) {
+      setProducts([]);
       setCwServices([]);
       setBarberServices([]);
       setCwAppointments([]);
@@ -162,20 +165,23 @@ export default function AdminDashboardPage() {
         getBarberAppointments(),
         getShopOrders(),
         getActiveBarberStaff(),
+        getShopProducts(),
       ])
-        .then(([carwashServices, barberServices, carwashAppointments, barberAppointments, shopOrders, staff]) => {
+        .then(([carwashServices, barberServices, carwashAppointments, barberAppointments, shopOrders, staff, shopProducts]) => {
           setCwServices(carwashServices);
           setBarberServices(barberServices);
           setCwAppointments(carwashAppointments);
           setBarberAppointments(barberAppointments);
           setShopOrders(shopOrders);
           setBarberStaff(staff);
+          setProducts(shopProducts);
         })
         .catch((error) => {
           console.error('Error al cargar datos de administración desde Supabase:', error);
           showToast('No se pudieron cargar los datos de Supabase');
         });
     } else {
+      setProducts(getStoredProducts());
       setCwAppointments(getStoredCarwashAppointments());
       setBarberStaff(getStoredBarberStaff());
       setCwServices(getStoredCarwashServices());
@@ -1362,9 +1368,17 @@ export default function AdminDashboardPage() {
                                   requestConfirmation(
                                     '¿Eliminar este producto?',
                                     `"${prod.name}" dejará de aparecer en el catálogo de Telephone Shop.`,
-                                    () => {
-                                      deleteProduct(prod.id);
-                                      showToast('Producto eliminado del catálogo');
+                                    async () => {
+                                      try {
+                                        if (isSupabaseConfigured) {
+                                          await deleteShopProductFromSupabase(prod.id);
+                                        }
+                                        deleteProduct(prod.id);
+                                        showToast('Producto eliminado del catálogo');
+                                      } catch (error) {
+                                        console.error('Error al eliminar producto:', error);
+                                        showToast(error instanceof Error ? error.message : 'No se pudo eliminar el producto.', 'error');
+                                      }
                                     },
                                   );
                                 }}
@@ -1814,7 +1828,7 @@ export default function AdminDashboardPage() {
               </div>
 
               <form
-                onSubmit={(e) => {
+                onSubmit={async (e) => {
                   e.preventDefault();
                   saveBusinessSettings(settings);
                   showToast('Ajustes guardados con éxito');
@@ -1927,7 +1941,7 @@ export default function AdminDashboardPage() {
             </div>
 
             <form
-              onSubmit={(e) => {
+              onSubmit={async (e) => {
                 e.preventDefault();
                 const form = e.currentTarget;
                 const newProd: Product = {
@@ -1942,7 +1956,14 @@ export default function AdminDashboardPage() {
                   inStock: (form.elements.namedItem('inStock') as HTMLInputElement).checked,
                   featured: (form.elements.namedItem('featured') as HTMLInputElement).checked,
                 };
-                saveProduct(newProd);
+                try {
+                  if (isSupabaseConfigured) await saveShopProductToSupabase(newProd);
+                  saveProduct(newProd);
+                } catch (error) {
+                  console.error('Error al guardar producto:', error);
+                  showToast(error instanceof Error ? error.message : 'No se pudo guardar el producto.', 'error');
+                  return;
+                }
                 setIsProductModalOpen(false);
                 showToast(`Producto ${newProd.name} guardado con éxito`);
               }}

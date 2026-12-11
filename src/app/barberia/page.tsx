@@ -136,6 +136,7 @@ export default function BarberiaPage() {
     const appointmentId = `PAK-B-${Math.floor(1000 + Math.random() * 9000)}`;
     const today = new Date().toISOString().split('T')[0];
 
+    let confirmedPrice = activeService.price;
     try {
       const appointment = {
         id: appointmentId,
@@ -150,7 +151,15 @@ export default function BarberiaPage() {
         notes: `${selectedDate} | Barbero: ${barber.name} | ${styleNotes.trim() || 'Sin notas'}`,
       };
       if (isSupabaseConfigured) {
-        await submitPublicForm('barberia', appointment, turnstileToken);
+        const saved = await submitPublicForm<{ price: number }>(
+          'barberia',
+          appointment,
+          turnstileToken,
+        );
+        if (!saved || typeof saved.price !== 'number') {
+          throw new Error('El servidor no devolvió el precio confirmado.');
+        }
+        confirmedPrice = saved.price;
       } else if (process.env.NODE_ENV === 'production') {
         throw new Error('Las reservas no están disponibles porque falta configurar Supabase.');
       } else {
@@ -171,7 +180,7 @@ export default function BarberiaPage() {
 • *Fecha:* ${selectedDate}
 • *Horario:* ${selectedTime} hs
 
-• *PRECIO:* ${formatPrice(activeService.price)}
+• *PRECIO:* ${formatPrice(confirmedPrice)}
 ${styleNotes.trim() ? `• *Estilo / Notas:* ${styleNotes.trim()}\n` : ''}-----------------------------------------
 _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Barber y quiero confirmar el sillón._
 `.trim();

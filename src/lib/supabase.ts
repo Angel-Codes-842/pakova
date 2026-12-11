@@ -1,5 +1,5 @@
-import { createClient, SupabaseClient } from '@supabase/supabase-js';
-import type { BarberService, BarberStaff, CarwashService } from '@/types';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import type { BarberService, BarberStaff, CarwashService, Product } from '@/types';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
@@ -14,6 +14,30 @@ export const isSupabaseConfigured = Boolean(
 export const supabase: SupabaseClient | null = isSupabaseConfigured
   ? createClient(supabaseUrl, supabaseAnonKey)
   : null;
+
+async function callAdminApi<T>(action: string, payload: Record<string, unknown> = {}): Promise<T> {
+  if (!supabase) throw new Error('Supabase no está configurado.');
+  const { data, error } = await supabase.auth.getSession();
+  if (error) throw error;
+  if (!data.session) throw new Error('Iniciá sesión con una cuenta administradora de Supabase.');
+
+  const response = await fetch('/api/admin', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${data.session.access_token}`,
+    },
+    body: JSON.stringify({ action, ...payload }),
+  });
+  let result: { data?: T; error?: string };
+  try {
+    result = (await response.json()) as { data?: T; error?: string };
+  } catch {
+    throw new Error('El servidor devolvió una respuesta inválida.');
+  }
+  if (!response.ok) throw new Error(result.error || 'No se pudo completar la operación administrativa.');
+  return result.data as T;
+}
 
 // =============================================================================
 // INTERFACES Y MODELOS TIPADOS
@@ -100,29 +124,11 @@ export async function getActiveCarwashServices(): Promise<CarwashService[]> {
 }
 
 export async function saveCarwashServiceToSupabase(service: CarwashService): Promise<void> {
-  const client = await getAdminSupabaseClient();
-  const { error } = await client.from('carwash_services').upsert({
-    id: service.id,
-    name: service.name,
-    description: service.description,
-    base_price: service.basePrice,
-    duration_minutes: service.durationMinutes,
-    features: service.features,
-    is_active: true,
-  });
-  if (error) throw error;
+  await callAdminApi('saveCarwashService', { service });
 }
 
 export async function deactivateCarwashServiceInSupabase(id: string): Promise<void> {
-  const client = await getAdminSupabaseClient();
-  const { data, error } = await client
-    .from('carwash_services')
-    .update({ is_active: false })
-    .eq('id', id)
-    .select('id')
-    .maybeSingle();
-  if (error) throw error;
-  if (!data) throw new Error('No se encontró el servicio de Car Wash para desactivarlo.');
+  await callAdminApi('deactivateCarwashService', { id });
 }
 
 export async function getActiveBarberServices(): Promise<BarberService[]> {
@@ -144,29 +150,11 @@ export async function getActiveBarberServices(): Promise<BarberService[]> {
 }
 
 export async function saveBarberServiceToSupabase(service: BarberService): Promise<void> {
-  const client = await getAdminSupabaseClient();
-  const { error } = await client.from('barber_services').upsert({
-    id: service.id,
-    name: service.name,
-    description: service.description,
-    price: service.price,
-    duration_minutes: service.durationMinutes,
-    category: service.category,
-    is_active: true,
-  });
-  if (error) throw error;
+  await callAdminApi('saveBarberService', { service });
 }
 
 export async function deactivateBarberServiceInSupabase(id: string): Promise<void> {
-  const client = await getAdminSupabaseClient();
-  const { data, error } = await client
-    .from('barber_services')
-    .update({ is_active: false })
-    .eq('id', id)
-    .select('id')
-    .maybeSingle();
-  if (error) throw error;
-  if (!data) throw new Error('No se encontró el servicio de barbería para desactivarlo.');
+  await callAdminApi('deactivateBarberService', { id });
 }
 
 export async function getBarberBookingSettings(): Promise<BarberBookingSettingsRecord> {
@@ -187,15 +175,7 @@ export async function getBarberBookingSettings(): Promise<BarberBookingSettingsR
 }
 
 export async function updateBarberStaffSelection(enabled: boolean): Promise<void> {
-  const client = await getAdminSupabaseClient();
-  const { error } = await client
-    .from('barber_booking_settings')
-    .update({
-      allow_client_staff_selection: enabled,
-      updated_at: new Date().toISOString(),
-    })
-    .eq('id', 1);
-  if (error) throw error;
+  await callAdminApi('updateBarberStaffSelection', { enabled });
 }
 
 export async function getActiveBarberStaff(): Promise<BarberStaff[]> {
@@ -215,36 +195,63 @@ export async function getActiveBarberStaff(): Promise<BarberStaff[]> {
 }
 
 export async function saveBarberStaffToSupabase(staff: BarberStaff): Promise<void> {
-  const client = await getAdminSupabaseClient();
-  const { error } = await client.from('barber_staff').upsert({
-    id: staff.id,
-    name: staff.name,
-    role: staff.role,
-    rating: staff.rating,
-    is_active: true,
-  });
-  if (error) throw error;
+  await callAdminApi('saveBarberStaff', { staff });
 }
 
 export async function deleteBarberStaffFromSupabase(id: string): Promise<void> {
-  const client = await getAdminSupabaseClient();
-  const { error } = await client.from('barber_staff').delete().eq('id', id);
-  if (error) throw error;
+  await callAdminApi('deleteBarberStaff', { id });
 }
 
-async function getAdminSupabaseClient(): Promise<SupabaseClient> {
+export async function getActiveShopProducts(): Promise<Product[]> {
   if (!supabase) throw new Error('Supabase no está configurado.');
-  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-  if (sessionError) throw sessionError;
-  if (!sessionData.session) {
-    throw new Error('Iniciá sesión con una cuenta administradora de Supabase.');
-  }
-  const { data, error } = await supabase.auth.getUser(sessionData.session.access_token);
+  const { data, error } = await supabase
+    .from('shop_products')
+    .select('id, name, category, volume_ml, brand, price, description, image_url, in_stock, is_featured')
+    .eq('in_stock', true)
+    .order('created_at', { ascending: true });
   if (error) throw error;
-  if (data.user.app_metadata.role !== 'admin') {
-    throw new Error('Iniciá sesión con una cuenta administradora de Supabase.');
-  }
-  return supabase;
+  return (data || []).map(mapShopProduct);
+}
+
+interface ShopProductRecord {
+  id: string;
+  name: string;
+  category: string;
+  volume_ml: string | null;
+  brand: string;
+  price: number;
+  description: string;
+  image_url: string;
+  in_stock: boolean;
+  is_featured: boolean;
+}
+
+function mapShopProduct(product: ShopProductRecord): Product {
+  return {
+    id: product.id,
+    name: product.name,
+    category: product.category as Product['category'],
+    volumeMl: product.volume_ml || undefined,
+    brand: product.brand,
+    price: Number(product.price),
+    description: product.description,
+    image: product.image_url,
+    inStock: Boolean(product.in_stock),
+    featured: Boolean(product.is_featured),
+  };
+}
+
+export async function getShopProducts(): Promise<Product[]> {
+  const products = await callAdminApi<ShopProductRecord[]>('getShopProducts');
+  return products.map(mapShopProduct);
+}
+
+export async function saveShopProductToSupabase(product: Product): Promise<void> {
+  await callAdminApi('saveShopProduct', { product });
+}
+
+export async function deleteShopProductFromSupabase(id: string): Promise<void> {
+  await callAdminApi('deleteShopProduct', { id });
 }
 
 const DEMO_CARWASH_APPOINTMENT_IDS = new Set(['PAK-CW-2041', 'PAK-CW-2042', 'PAK-CW-2043']);
@@ -287,9 +294,7 @@ export async function createCarwashAppointment(
 ): Promise<{ success: boolean; data?: CarwashAppointmentRecord; error?: string }> {
   if (supabase) {
     try {
-      const { error } = await supabase.from('carwash_appointments').insert([data]);
-      if (error) throw error;
-      return { success: true, data: { ...data, created_at: new Date().toISOString() } };
+      return await callAdminApi('createCarwashAppointment', { appointment: data });
     } catch (error) {
       console.error('Error al guardar la reserva de Car Wash en Supabase:', error);
       return {
@@ -313,13 +318,7 @@ export async function createCarwashAppointment(
 
 export async function getCarwashAppointments(): Promise<CarwashAppointmentRecord[]> {
   if (supabase) {
-    const client = await getAdminSupabaseClient();
-    const { data, error } = await client
-      .from('carwash_appointments')
-      .select('*')
-      .order('created_at', { ascending: false });
-    if (error) throw error;
-    return data as CarwashAppointmentRecord[];
+    return callAdminApi<CarwashAppointmentRecord[]>('getCarwashAppointments');
   }
 
   return getLocalRecords<CarwashAppointmentRecord>(
@@ -333,12 +332,7 @@ export async function updateCarwashStatus(
   status: CarwashAppointmentRecord['status']
 ): Promise<boolean> {
   if (supabase) {
-    const client = await getAdminSupabaseClient();
-    const { error } = await client
-      .from('carwash_appointments')
-      .update({ status })
-      .eq('id', id);
-    if (error) throw error;
+    await callAdminApi('updateCarwashStatus', { id, status });
     return true;
   }
 
@@ -352,9 +346,7 @@ export async function updateCarwashStatus(
 }
 
 export async function deleteCarwashAppointment(id: string): Promise<void> {
-  const client = await getAdminSupabaseClient();
-  const { error } = await client.from('carwash_appointments').delete().eq('id', id);
-  if (error) throw error;
+  await callAdminApi('deleteCarwashAppointment', { id });
 }
 
 // =============================================================================
@@ -366,9 +358,7 @@ export async function createBarberAppointment(
 ): Promise<{ success: boolean; data?: BarberAppointmentRecord; error?: string }> {
   if (supabase) {
     try {
-      const { error } = await supabase.from('barber_appointments').insert([data]);
-      if (error) throw error;
-      return { success: true, data: { ...data, created_at: new Date().toISOString() } };
+      return await callAdminApi('createBarberAppointment', { appointment: data });
     } catch (error) {
       console.error('Error al guardar el turno de barbería en Supabase:', error);
       return {
@@ -392,13 +382,7 @@ export async function createBarberAppointment(
 
 export async function getBarberAppointments(): Promise<BarberAppointmentRecord[]> {
   if (supabase) {
-    const client = await getAdminSupabaseClient();
-    const { data, error } = await client
-      .from('barber_appointments')
-      .select('*')
-      .order('created_at', { ascending: false });
-    if (error) throw error;
-    return data as BarberAppointmentRecord[];
+    return callAdminApi<BarberAppointmentRecord[]>('getBarberAppointments');
   }
 
   return getLocalRecords<BarberAppointmentRecord>(
@@ -412,12 +396,7 @@ export async function updateBarberStatus(
   status: BarberAppointmentRecord['status']
 ): Promise<boolean> {
   if (supabase) {
-    const client = await getAdminSupabaseClient();
-    const { error } = await client
-      .from('barber_appointments')
-      .update({ status })
-      .eq('id', id);
-    if (error) throw error;
+    await callAdminApi('updateBarberStatus', { id, status });
     return true;
   }
 
@@ -431,9 +410,7 @@ export async function updateBarberStatus(
 }
 
 export async function deleteBarberAppointment(id: string): Promise<void> {
-  const client = await getAdminSupabaseClient();
-  const { error } = await client.from('barber_appointments').delete().eq('id', id);
-  if (error) throw error;
+  await callAdminApi('deleteBarberAppointment', { id });
 }
 
 // =============================================================================
@@ -446,21 +423,7 @@ export async function createShopOrder(
 ): Promise<{ success: boolean; data?: ShopOrderRecord; error?: string }> {
   if (supabase) {
     try {
-      const { error: orderError } = await supabase.from('shop_orders').insert([order]);
-      if (orderError) throw orderError;
-
-      if (items.length > 0) {
-        const itemsToInsert = items.map((item) => ({
-          ...item,
-          order_id: order.id,
-        }));
-        const { error: itemsError } = await supabase.from('shop_order_items').insert(itemsToInsert);
-        if (itemsError) throw itemsError;
-      }
-      return {
-        success: true,
-        data: { ...order, created_at: new Date().toISOString(), items },
-      };
+      return await callAdminApi('createShopOrder', { order, items });
     } catch (error) {
       console.error('Error al guardar el pedido en Supabase:', error);
       return {
@@ -482,16 +445,7 @@ export async function createShopOrder(
 
 export async function getShopOrders(): Promise<ShopOrderRecord[]> {
   if (supabase) {
-    const client = await getAdminSupabaseClient();
-    const { data: orders, error } = await client
-      .from('shop_orders')
-      .select(`
-          *,
-          items:shop_order_items(*)
-        `)
-      .order('created_at', { ascending: false });
-    if (error) throw error;
-    return (orders || []) as ShopOrderRecord[];
+    return callAdminApi<ShopOrderRecord[]>('getShopOrders');
   }
 
   return getLocalRecords<ShopOrderRecord>('pakova_shop_orders', DEMO_SHOP_ORDER_IDS);
@@ -502,12 +456,7 @@ export async function updateShopOrderStatus(
   status: ShopOrderRecord['status']
 ): Promise<boolean> {
   if (supabase) {
-    const client = await getAdminSupabaseClient();
-    const { error } = await client
-      .from('shop_orders')
-      .update({ status })
-      .eq('id', id);
-    if (error) throw error;
+    await callAdminApi('updateShopOrderStatus', { id, status });
     return true;
   }
 
@@ -518,7 +467,5 @@ export async function updateShopOrderStatus(
 }
 
 export async function deleteShopOrder(id: string): Promise<void> {
-  const client = await getAdminSupabaseClient();
-  const { error } = await client.from('shop_orders').delete().eq('id', id);
-  if (error) throw error;
+  await callAdminApi('deleteShopOrder', { id });
 }

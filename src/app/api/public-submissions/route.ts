@@ -1,4 +1,6 @@
-import { createClient } from '@supabase/supabase-js';
+import { createHash } from 'node:crypto';
+import { isIP } from 'node:net';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
 import type {
   BarberAppointmentRecord,
@@ -70,7 +72,6 @@ function validateCarwash(data: unknown): CarwashAppointmentRecord | null {
     typeof data.include_scent !== 'boolean' ||
     !isDate(data.appointment_date) ||
     !isTime(data.appointment_time) ||
-    !isAmount(data.total_price) ||
     !isOptionalText(data.notes, 1000)
   ) {
     return null;
@@ -88,7 +89,7 @@ function validateCarwash(data: unknown): CarwashAppointmentRecord | null {
     include_scent: data.include_scent,
     appointment_date: data.appointment_date,
     appointment_time: data.appointment_time,
-    total_price: data.total_price,
+    total_price: 0,
     status: 'pendiente',
     notes: data.notes?.trim(),
   };
@@ -106,7 +107,6 @@ function validateBarberia(data: unknown): BarberAppointmentRecord | null {
     !isText(data.staff_id, 1, 80) ||
     !isDate(data.appointment_date) ||
     !isTime(data.appointment_time) ||
-    !isAmount(data.price) ||
     !isOptionalText(data.notes, 1000)
   ) {
     return null;
@@ -120,7 +120,7 @@ function validateBarberia(data: unknown): BarberAppointmentRecord | null {
     staff_id: data.staff_id,
     appointment_date: data.appointment_date,
     appointment_time: data.appointment_time,
-    price: data.price,
+    price: 0,
     status: 'pendiente',
     notes: data.notes?.trim(),
   };
@@ -147,9 +147,6 @@ function validateOrder(data: unknown): ValidatedOrder | null {
     (data.delivery_type !== 'local' && data.delivery_type !== 'envio') ||
     !isOptionalText(data.delivery_address, 300) ||
     (data.delivery_type === 'envio' && !isText(data.delivery_address, 1, 300)) ||
-    !isAmount(data.delivery_cost) ||
-    !isAmount(data.subtotal) ||
-    !isAmount(data.total) ||
     !isOptionalText(data.notes, 1000) ||
     !Array.isArray(data.items) ||
     data.items.length < 1 ||
@@ -163,10 +160,7 @@ function validateOrder(data: unknown): ValidatedOrder | null {
     if (
       !isRecord(item) ||
       !isText(item.product_id, 1, 80) ||
-      !isText(item.product_name, 1, 160) ||
-      !isQuantity(item.quantity) ||
-      !isAmount(item.unit_price) ||
-      !isAmount(item.subtotal)
+      !isQuantity(item.quantity)
     ) {
       return null;
     }
@@ -174,10 +168,10 @@ function validateOrder(data: unknown): ValidatedOrder | null {
     items.push({
       order_id: data.id,
       product_id: item.product_id,
-      product_name: item.product_name.trim(),
+      product_name: '',
       quantity: item.quantity,
-      unit_price: item.unit_price,
-      subtotal: item.subtotal,
+      unit_price: 0,
+      subtotal: 0,
     });
   }
 
@@ -192,9 +186,9 @@ function validateOrder(data: unknown): ValidatedOrder | null {
       client_phone: data.client_phone.trim(),
       delivery_type: data.delivery_type,
       delivery_address: deliveryAddress,
-      delivery_cost: data.delivery_cost,
-      subtotal: data.subtotal,
-      total: data.total,
+      delivery_cost: 0,
+      subtotal: 0,
+      total: 0,
       status: 'pendiente',
       notes: data.notes?.trim(),
     },
@@ -213,6 +207,115 @@ function validateSubmission(submission: SubmissionBody): ValidatedSubmission | n
   }
   const record = validateOrder(submission.data);
   return record ? { kind: submission.kind, record } : null;
+}
+
+async function applyServerPricing(
+  client: SupabaseClient,
+  submission: ValidatedSubmission,
+): Promise<boolean> {
+  if (submission.kind === 'carwash') {
+    const [serviceResult, vehicleResult] = await Promise.all([
+      client
+        .from('carwash_services')
+        .select('base_price')
+        .eq('id', submission.record.service_id)
+        .eq('is_active', true)
+        .maybeSingle(),
+      client
+        .from('carwash_vehicle_types')
+        .select('surcharge_multiplier')
+        .eq('id', submission.record.vehicle_type_id)
+        .maybeSingle(),
+    ]);
+    if (serviceResult.error) throw serviceResult.error;
+    if (vehicleResult.error) throw vehicleResult.error;
+    if (!serviceResult.data || !vehicleResult.data) return false;
+
+    const basePrice = Number(serviceResult.data.base_price);
+    const multiplier = Number(vehicleResult.data.surcharge_multiplier);
+    const total = Math.round(basePrice * multiplier)
+      + (submission.record.include_engine ? 35000 : 0)
+      + (submission.record.include_scent ? 15000 : 0);
+    if (!isAmount(basePrice) || !isAmount(multiplier) || !isAmount(total)) return false;
+    submission.record.total_price = total;
+    return true;
+  }
+
+  if (submission.kind === 'barberia') {
+    const [serviceResult, staffResult] = await Promise.all([
+      client
+        .from('barber_services')
+        .select('price')
+        .eq('id', submission.record.service_id)
+        .eq('is_active', true)
+        .maybeSingle(),
+      client
+        .from('barber_staff')
+        .select('id')
+        .eq('id', submission.record.staff_id)
+        .eq('is_active', true)
+        .maybeSingle(),
+    ]);
+    if (serviceResult.error) throw serviceResult.error;
+    if (staffResult.error) throw staffResult.error;
+    if (!serviceResult.data || !staffResult.data) return false;
+
+    const price = Number(serviceResult.data.price);
+    if (!isAmount(price)) return false;
+    submission.record.price = price;
+    return true;
+  }
+
+  const items = submission.record.items;
+  if (!items) return false;
+  const productIds = [...new Set(items.map((item) => item.product_id).filter(
+    (id): id is string => typeof id === 'string',
+  ))];
+  if (productIds.length !== items.length) return false;
+
+  const { data: products, error } = await client
+    .from('shop_products')
+    .select('id, name, price')
+    .in('id', productIds)
+    .eq('in_stock', true);
+  if (error) throw error;
+  if (!products || products.length !== productIds.length) return false;
+
+  const productsById = new Map(products.map((product) => [product.id, product]));
+  const pricedItems: Omit<ShopOrderItemRecord, 'id'>[] = [];
+  for (const item of items) {
+    const product = item.product_id ? productsById.get(item.product_id) : undefined;
+    if (!product) return false;
+    const unitPrice = Number(product.price);
+    const subtotal = unitPrice * item.quantity;
+    if (!isText(product.name, 1, 160) || !isAmount(unitPrice) || !isAmount(subtotal)) return false;
+    pricedItems.push({
+      ...item,
+      product_name: product.name.trim(),
+      unit_price: unitPrice,
+      subtotal,
+    });
+  }
+
+  const subtotal = pricedItems.reduce((sum, item) => sum + item.subtotal, 0);
+  const deliveryCost = submission.record.order.delivery_type === 'envio' ? 15000 : 0;
+  if (!isAmount(subtotal) || !isAmount(subtotal + deliveryCost)) return false;
+  submission.record.items = pricedItems;
+  submission.record.order.subtotal = subtotal;
+  submission.record.order.delivery_cost = deliveryCost;
+  submission.record.order.total = subtotal + deliveryCost;
+  return true;
+}
+
+function getClientIp(request: Request): string | null {
+  const realIp = request.headers.get('x-real-ip')?.trim();
+  if (realIp && isIP(realIp)) return realIp;
+
+  const forwardedIps = request.headers.get('x-forwarded-for')?.split(',').map((value) => value.trim());
+  const forwardedIp = forwardedIps?.[forwardedIps.length - 1];
+  if (forwardedIp && isIP(forwardedIp)) return forwardedIp;
+
+  return process.env.NODE_ENV === 'production' ? null : '127.0.0.1';
 }
 
 function sameOrigin(request: Request): boolean {
@@ -341,9 +444,42 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'No se pudo completar la verificación. Inténtalo de nuevo.' }, { status: 503 });
   }
 
+  const clientIp = getClientIp(request);
+  if (!clientIp) {
+    console.error('Public submission rate limiting is unavailable: trusted client IP is missing.');
+    return NextResponse.json({ error: 'El envío no está disponible en este momento.' }, { status: 503 });
+  }
+
   const adminClient = createClient(supabaseUrl, serviceRoleKey, {
     auth: { autoRefreshToken: false, persistSession: false },
   });
+  const ipHash = createHash('sha256').update(`${serviceRoleKey}:${clientIp}`).digest('hex');
+  const { data: withinRateLimit, error: rateLimitError } = await adminClient.rpc(
+    'consume_public_submission_rate_limit',
+    { p_ip_hash: ipHash, p_limit: 10, p_window_seconds: 900 },
+  );
+  if (rateLimitError) {
+    console.error('Could not apply public submission rate limit:', rateLimitError);
+    return NextResponse.json({ error: 'El envío no está disponible en este momento.' }, { status: 503 });
+  }
+  if (withinRateLimit !== true) {
+    return NextResponse.json(
+      { error: 'Se alcanzó el límite de envíos. Espera 15 minutos e inténtalo de nuevo.' },
+      { status: 429, headers: { 'Retry-After': '900', 'Cache-Control': 'no-store' } },
+    );
+  }
+
+  try {
+    if (!(await applyServerPricing(adminClient, validated))) {
+      return NextResponse.json(
+        { error: 'Un producto o servicio ya no está disponible. Actualiza la página e inténtalo de nuevo.' },
+        { status: 400 },
+      );
+    }
+  } catch (error) {
+    console.error('Could not calculate trusted public submission prices:', error);
+    return NextResponse.json({ error: 'No se pudo validar el catálogo. Inténtalo de nuevo.' }, { status: 503 });
+  }
 
   if (validated.kind === 'carwash') {
     const { error } = await adminClient.from('carwash_appointments').insert(validated.record);
@@ -374,5 +510,10 @@ export async function POST(request: Request) {
     }
   }
 
-  return NextResponse.json({ success: true }, { status: 201 });
+  return NextResponse.json(
+    { success: true, data: validated.kind === 'tienda'
+      ? { order: validated.record.order, items: validated.record.items }
+      : validated.record },
+    { status: 201, headers: { 'Cache-Control': 'no-store' } },
+  );
 }

@@ -127,6 +127,7 @@ export default function CarwashPage() {
     const today = new Date();
     const isoDate = today.toISOString().split('T')[0];
 
+    let confirmedTotalPrice = totalPrice;
     try {
       const appointment = {
         id: appointmentId,
@@ -145,7 +146,15 @@ export default function CarwashPage() {
         notes: `${selectedDate} | ${notes.trim() || 'Sin notas especiales'}`,
       };
       if (isSupabaseConfigured) {
-        await submitPublicForm('carwash', appointment, turnstileToken);
+        const saved = await submitPublicForm<{ total_price: number }>(
+          'carwash',
+          appointment,
+          turnstileToken,
+        );
+        if (!saved || typeof saved.total_price !== 'number') {
+          throw new Error('El servidor no devolvió el precio confirmado.');
+        }
+        confirmedTotalPrice = saved.total_price;
       } else if (process.env.NODE_ENV === 'production') {
         throw new Error('Las reservas no están disponibles porque falta configurar Supabase.');
       } else {
@@ -168,7 +177,7 @@ export default function CarwashPage() {
 ${includeEngine ? '• *Extra:* Lavado de Motor a Vapor (+ Gs. 35.000)\n' : ''}${includeScent ? '• *Extra:* Aromatizante Luxury Black Ice (+ Gs. 15.000)\n' : ''}• *Fecha:* ${selectedDate}
 • *Horario:* ${selectedTime} hs
 
-• *TOTAL ESTIMADO:* ${formatPrice(totalPrice)}
+• *TOTAL ESTIMADO:* ${formatPrice(confirmedTotalPrice)}
 ${notes.trim() ? `• *Notas:* ${notes.trim()}\n` : ''}-----------------------------------------
 _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Car Wash y quiero confirmarlo._
 `.trim();
