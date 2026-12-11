@@ -4,7 +4,7 @@
 
 1. Creá un proyecto en Supabase y guardá la contraseña de la base de datos en un gestor de contraseñas.
 2. En **SQL Editor**, ejecutá `supabase/schema.sql` una sola vez para crear las tablas y datos iniciales.
-3. Ejecutá, en orden por nombre, todos los archivos de `supabase/migrations/`. `20261209003000_restrict_customer_data_access.sql` limita el acceso a reservas y pedidos a administradores autenticados; `20261209004000_align_catalog_ids.sql` alinea los IDs de servicios/productos con los que usa la web; `20261209144500_persist_service_catalog.sql` sincroniza los catálogos de servicios con Supabase y desactiva los servicios actuales para dejarlos vacíos; `20261209170500_require_turnstile_for_public_submissions.sql` cierra las inserciones anónimas directas.
+3. Ejecutá, en orden por nombre, todos los archivos de `supabase/migrations/`. Las migraciones iniciales restringen el acceso a los datos y alinean los IDs; `20261209144500_persist_service_catalog.sql` sincroniza los catálogos; `20261209170500_require_turnstile_for_public_submissions.sql` cierra las inserciones anónimas directas; `20261211161400_remove_seeded_demo_data.sql` quita los turnos/pedidos de prueba conocidos y desactiva los servicios de catálogo de ejemplo sin tocar servicios agregados posteriormente.
    Si solo necesitás desactivar los servicios activos manualmente, podés usar `supabase/empty_service_catalog.sql`. Ejecutalo una sola vez; si volvés a ejecutarlo, también desactivará cualquier servicio que hayas agregado después.
 4. En **Authentication → Users**, creá manualmente el usuario administrador. Desactivá el registro público de usuarios.
 5. En **SQL Editor**, asigná el rol de administrador al correo creado:

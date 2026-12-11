@@ -247,128 +247,9 @@ async function getAdminSupabaseClient(): Promise<SupabaseClient> {
   return supabase;
 }
 
-// =============================================================================
-// DATOS MOCK DE RESPALDO (LOCAL STORAGE FALLBACK)
-// =============================================================================
-
-const INITIAL_CARWASH_APPOINTMENTS: CarwashAppointmentRecord[] = [
-  {
-    id: 'PAK-CW-2041',
-    client_name: 'Facundo Gómez',
-    client_phone: '5491155443322',
-    vehicle_type_id: 'suv',
-    vehicle_model: 'Toyota Hilux GR',
-    vehicle_plate: 'AF 482 ZZ',
-    service_id: 'cw-2',
-    include_engine: true,
-    include_scent: false,
-    appointment_date: new Date().toISOString().split('T')[0],
-    appointment_time: '15:30',
-    total_price: 30875,
-    status: 'confirmado',
-    notes: 'Cuidado especial con estribos laterales.',
-    created_at: new Date(Date.now() - 3600000 * 4).toISOString(),
-  },
-  {
-    id: 'PAK-CW-2042',
-    client_name: 'Sofía Martínez',
-    client_phone: '5491188776655',
-    vehicle_type_id: 'auto',
-    vehicle_model: 'Audi A3 Sportback',
-    vehicle_plate: 'AE 120 XD',
-    service_id: 'cw-1',
-    include_engine: false,
-    include_scent: true,
-    appointment_date: new Date(Date.now() + 86400000).toISOString().split('T')[0],
-    appointment_time: '11:00',
-    total_price: 12500,
-    status: 'pendiente',
-    notes: 'Aromatizante Black Ice solicitado.',
-    created_at: new Date(Date.now() - 3600000 * 2).toISOString(),
-  },
-];
-
-const INITIAL_BARBER_APPOINTMENTS: BarberAppointmentRecord[] = [
-  {
-    id: 'PAK-B-1089',
-    client_name: 'Martín Benítez',
-    client_phone: '5491144332211',
-    service_id: 'b-4',
-    staff_id: 'staff-1',
-    appointment_date: new Date().toISOString().split('T')[0],
-    appointment_time: '17:00',
-    price: 65000,
-    status: 'confirmado',
-    notes: 'Cliente habitual, fade medio con navaja.',
-    created_at: new Date(Date.now() - 3600000 * 5).toISOString(),
-  },
-  {
-    id: 'PAK-B-1090',
-    client_name: 'Joaquín Cabrera',
-    client_phone: '5491199887744',
-    service_id: 'b-1',
-    staff_id: 'staff-2',
-    appointment_date: new Date(Date.now() + 86400000).toISOString().split('T')[0],
-    appointment_time: '14:00',
-    price: 40000,
-    status: 'pendiente',
-    notes: 'Degradado en punta y textura.',
-    created_at: new Date(Date.now() - 3600000 * 1).toISOString(),
-  },
-];
-
-const INITIAL_SHOP_ORDERS: ShopOrderRecord[] = [
-  {
-    id: 'PAK-ORD-5012',
-    client_name: 'Nicolás Romero',
-    client_phone: '5491133221100',
-    delivery_type: 'envio',
-    delivery_address: 'Av. del Libertador 4200, Piso 8B, CABA',
-    delivery_cost: 3500,
-    subtotal: 214000,
-    total: 217500,
-    status: 'preparando',
-    notes: 'Tocar timbre 8B o llamar antes de subir.',
-    created_at: new Date(Date.now() - 3600000 * 3).toISOString(),
-    items: [
-      {
-        order_id: 'PAK-ORD-5012',
-        product_name: 'Bleu de Chanel - Eau de Parfum (100ml)',
-        quantity: 1,
-        unit_price: 185000,
-        subtotal: 185000,
-      },
-      {
-        order_id: 'PAK-ORD-5012',
-        product_name: 'Remera Heavyweight Oversize Noir',
-        quantity: 1,
-        unit_price: 29000,
-        subtotal: 29000,
-      },
-    ],
-  },
-  {
-    id: 'PAK-ORD-5013',
-    client_name: 'Valeria Duarte',
-    client_phone: '5491166778899',
-    delivery_type: 'local',
-    delivery_cost: 0,
-    subtotal: 38000,
-    total: 38000,
-    status: 'confirmado',
-    notes: 'Pasa a retirar por el local por la tarde.',
-    created_at: new Date(Date.now() - 3600000 * 6).toISOString(),
-    items: [
-      {
-        order_id: 'PAK-ORD-5013',
-        product_name: 'Gorra New Era NY Yankees 9FORTY Black',
-        quantity: 1,
-        unit_price: 38000,
-        subtotal: 38000,
-      },
-    ],
-  },
-];
+const DEMO_CARWASH_APPOINTMENT_IDS = new Set(['PAK-CW-2041', 'PAK-CW-2042', 'PAK-CW-2043']);
+const DEMO_BARBER_APPOINTMENT_IDS = new Set(['PAK-B-1089', 'PAK-B-1090', 'PAK-B-1091']);
+const DEMO_SHOP_ORDER_IDS = new Set(['PAK-ORD-5012', 'PAK-ORD-5013', 'PAK-ORD-5014']);
 
 // Helper para leer/guardar localmente cuando Supabase aún no está conectado
 function getLocal<T>(key: string, initial: T): T {
@@ -379,6 +260,13 @@ function getLocal<T>(key: string, initial: T): T {
   } catch {
     return initial;
   }
+}
+
+function getLocalRecords<T extends { id: string }>(key: string, demoIds: Set<string>): T[] {
+  const records = getLocal<T[]>(key, []);
+  const cleaned = records.filter((record) => !demoIds.has(record.id));
+  if (cleaned.length !== records.length) setLocal(key, cleaned);
+  return cleaned;
 }
 
 function setLocal<T>(key: string, value: T): void {
@@ -411,7 +299,10 @@ export async function createCarwashAppointment(
     }
   }
 
-  const current = getLocal<CarwashAppointmentRecord[]>('pakova_carwash_appointments', INITIAL_CARWASH_APPOINTMENTS);
+  const current = getLocalRecords<CarwashAppointmentRecord>(
+    'pakova_carwash_appointments',
+    DEMO_CARWASH_APPOINTMENT_IDS,
+  );
   const record: CarwashAppointmentRecord = {
     ...data,
     created_at: new Date().toISOString(),
@@ -431,7 +322,10 @@ export async function getCarwashAppointments(): Promise<CarwashAppointmentRecord
     return data as CarwashAppointmentRecord[];
   }
 
-  return getLocal<CarwashAppointmentRecord[]>('pakova_carwash_appointments', INITIAL_CARWASH_APPOINTMENTS);
+  return getLocalRecords<CarwashAppointmentRecord>(
+    'pakova_carwash_appointments',
+    DEMO_CARWASH_APPOINTMENT_IDS,
+  );
 }
 
 export async function updateCarwashStatus(
@@ -448,7 +342,10 @@ export async function updateCarwashStatus(
     return true;
   }
 
-  const current = getLocal<CarwashAppointmentRecord[]>('pakova_carwash_appointments', INITIAL_CARWASH_APPOINTMENTS);
+  const current = getLocalRecords<CarwashAppointmentRecord>(
+    'pakova_carwash_appointments',
+    DEMO_CARWASH_APPOINTMENT_IDS,
+  );
   const updated = current.map((item) => (item.id === id ? { ...item, status } : item));
   setLocal('pakova_carwash_appointments', updated);
   return true;
@@ -481,7 +378,10 @@ export async function createBarberAppointment(
     }
   }
 
-  const current = getLocal<BarberAppointmentRecord[]>('pakova_barber_appointments', INITIAL_BARBER_APPOINTMENTS);
+  const current = getLocalRecords<BarberAppointmentRecord>(
+    'pakova_barber_appointments',
+    DEMO_BARBER_APPOINTMENT_IDS,
+  );
   const record: BarberAppointmentRecord = {
     ...data,
     created_at: new Date().toISOString(),
@@ -501,7 +401,10 @@ export async function getBarberAppointments(): Promise<BarberAppointmentRecord[]
     return data as BarberAppointmentRecord[];
   }
 
-  return getLocal<BarberAppointmentRecord[]>('pakova_barber_appointments', INITIAL_BARBER_APPOINTMENTS);
+  return getLocalRecords<BarberAppointmentRecord>(
+    'pakova_barber_appointments',
+    DEMO_BARBER_APPOINTMENT_IDS,
+  );
 }
 
 export async function updateBarberStatus(
@@ -518,7 +421,10 @@ export async function updateBarberStatus(
     return true;
   }
 
-  const current = getLocal<BarberAppointmentRecord[]>('pakova_barber_appointments', INITIAL_BARBER_APPOINTMENTS);
+  const current = getLocalRecords<BarberAppointmentRecord>(
+    'pakova_barber_appointments',
+    DEMO_BARBER_APPOINTMENT_IDS,
+  );
   const updated = current.map((item) => (item.id === id ? { ...item, status } : item));
   setLocal('pakova_barber_appointments', updated);
   return true;
@@ -564,7 +470,7 @@ export async function createShopOrder(
     }
   }
 
-  const current = getLocal<ShopOrderRecord[]>('pakova_shop_orders', INITIAL_SHOP_ORDERS);
+  const current = getLocalRecords<ShopOrderRecord>('pakova_shop_orders', DEMO_SHOP_ORDER_IDS);
   const record: ShopOrderRecord = {
     ...order,
     created_at: new Date().toISOString(),
@@ -588,7 +494,7 @@ export async function getShopOrders(): Promise<ShopOrderRecord[]> {
     return (orders || []) as ShopOrderRecord[];
   }
 
-  return getLocal<ShopOrderRecord[]>('pakova_shop_orders', INITIAL_SHOP_ORDERS);
+  return getLocalRecords<ShopOrderRecord>('pakova_shop_orders', DEMO_SHOP_ORDER_IDS);
 }
 
 export async function updateShopOrderStatus(
@@ -605,7 +511,7 @@ export async function updateShopOrderStatus(
     return true;
   }
 
-  const current = getLocal<ShopOrderRecord[]>('pakova_shop_orders', INITIAL_SHOP_ORDERS);
+  const current = getLocalRecords<ShopOrderRecord>('pakova_shop_orders', DEMO_SHOP_ORDER_IDS);
   const updated = current.map((item) => (item.id === id ? { ...item, status } : item));
   setLocal('pakova_shop_orders', updated);
   return true;

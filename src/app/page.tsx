@@ -13,6 +13,8 @@ import { AboutModal } from '@/components/AboutModal';
 import { BookingAppointment, CartItem, Product } from '@/types';
 import { STORE_PRODUCTS } from '@/data/mockData';
 
+const DEMO_BOOKING_IDS = new Set(['PAK-CW-2041', 'PAK-B-1089']);
+
 export default function HomePage() {
   // Modal states
   const [isBarberOpen, setIsBarberOpen] = useState(false);
@@ -36,37 +38,21 @@ export default function HomePage() {
     try {
       const storedBookings = localStorage.getItem('pakova_bookings');
       if (storedBookings) {
-        setBookings(JSON.parse(storedBookings));
-      } else {
-        // Initial sample booking to showcase the unified experience
-        const initialBookings: BookingAppointment[] = [
-          {
-            id: 'PAK-CW-2041',
-            serviceType: 'carwash',
-            serviceName: 'Lavado General Premium (Auto / Sedán)',
-            vehicleDetails: { type: 'Auto', model: 'VW Golf GTI', plate: 'AF 342 CD' },
-            clientName: 'Cliente Ejemplo',
-            clientPhone: '+54 9 11 5555-1234',
-            date: 'Hoy, 27 Oct',
-            time: '14:30',
-            price: 8000,
-            status: 'confirmado',
-          },
-          {
-            id: 'PAK-B-1089',
-            serviceType: 'barberia',
-            serviceName: 'Corte Moderno / Fade',
-            staffName: 'Alan Forneron(Pakova)',
-            clientName: 'Cliente Ejemplo',
-            clientPhone: '+54 9 11 5555-1234',
-            date: 'Hoy, 27 Oct',
-            time: '15:15',
-            price: 6000,
-            status: 'confirmado',
-          },
-        ];
-        setBookings(initialBookings);
-        localStorage.setItem('pakova_bookings', JSON.stringify(initialBookings));
+        const parsedBookings: unknown = JSON.parse(storedBookings);
+        const cleanedBookings = Array.isArray(parsedBookings)
+          ? parsedBookings.filter(
+              (booking): booking is BookingAppointment =>
+                typeof booking === 'object' &&
+                booking !== null &&
+                'id' in booking &&
+                typeof booking.id === 'string' &&
+                !DEMO_BOOKING_IDS.has(booking.id),
+            )
+          : [];
+        setBookings(cleanedBookings);
+        if (!Array.isArray(parsedBookings) || cleanedBookings.length !== parsedBookings.length) {
+          localStorage.setItem('pakova_bookings', JSON.stringify(cleanedBookings));
+        }
       }
 
       const storedCart = localStorage.getItem('pakova_cart');

@@ -1,9 +1,6 @@
 import {
-  BARBER_SERVICES,
   BARBER_STAFF,
-  CARWASH_SERVICES,
   STORE_PRODUCTS,
-  VEHICLE_TYPES,
 } from '@/data/mockData';
 import {
   BarberService,
@@ -52,179 +49,11 @@ export const DEFAULT_SETTINGS: BusinessSettings = {
   instagramShop: 'https://www.instagram.com/telephone_.shop/',
 };
 
-// =============================================================================
-// SEED INICIAL DE TURNOS Y PEDIDOS DEMO
-// =============================================================================
-const INITIAL_CARWASH_APPOINTMENTS: CarwashAppointmentRecord[] = [
-  {
-    id: 'PAK-CW-2041',
-    client_name: 'Facundo Gómez',
-    client_phone: '595983112233',
-    vehicle_type_id: 'suv',
-    vehicle_model: 'Toyota Hilux GR',
-    vehicle_plate: 'AABC 123',
-    service_id: 'cw-2',
-    include_engine: true,
-    include_scent: false,
-    appointment_date: new Date().toISOString().split('T')[0],
-    appointment_time: '15:30',
-    total_price: 240000,
-    status: 'confirmado',
-    notes: 'Cuidado especial con estribos laterales.',
-    created_at: new Date(Date.now() - 3600000 * 4).toISOString(),
-  },
-  {
-    id: 'PAK-CW-2042',
-    client_name: 'Sofía Martínez',
-    client_phone: '595981556677',
-    vehicle_type_id: 'auto',
-    vehicle_model: 'Toyota Allion',
-    vehicle_plate: 'BFD 450',
-    service_id: 'cw-1',
-    include_engine: false,
-    include_scent: true,
-    appointment_date: new Date(Date.now() + 86400000).toISOString().split('T')[0],
-    appointment_time: '11:00',
-    total_price: 65000,
-    status: 'pendiente',
-    notes: 'Aromatizante Black Ice solicitado.',
-    created_at: new Date(Date.now() - 3600000 * 2).toISOString(),
-  },
-  {
-    id: 'PAK-CW-2043',
-    client_name: 'Ignacio Rossi',
-    client_phone: '595971998877',
-    vehicle_type_id: 'camioneta',
-    vehicle_model: 'Ford Ranger Raptor',
-    vehicle_plate: 'AARZ 901',
-    service_id: 'cw-3',
-    include_engine: true,
-    include_scent: true,
-    appointment_date: new Date().toISOString().split('T')[0],
-    appointment_time: '17:30',
-    total_price: 720000,
-    status: 'en_lavado',
-    notes: 'Sellado cerámico completo en Pilar.',
-    created_at: new Date(Date.now() - 3600000 * 1).toISOString(),
-  },
-];
-
-const INITIAL_BARBER_APPOINTMENTS: BarberAppointmentRecord[] = [
-  {
-    id: 'PAK-B-1089',
-    client_name: 'Martín Benítez',
-    client_phone: '595983445566',
-    service_id: 'b-4',
-    staff_id: 'staff-1',
-    appointment_date: new Date().toISOString().split('T')[0],
-    appointment_time: '17:00',
-    price: 65000,
-    status: 'confirmado',
-    notes: 'Cliente habitual, fade medio con navaja.',
-    created_at: new Date(Date.now() - 3600000 * 5).toISOString(),
-  },
-  {
-    id: 'PAK-B-1090',
-    client_name: 'Joaquín Cabrera',
-    client_phone: '595982334455',
-    service_id: 'b-1',
-    staff_id: 'staff-2',
-    appointment_date: new Date(Date.now() + 86400000).toISOString().split('T')[0],
-    appointment_time: '14:00',
-    price: 40000,
-    status: 'pendiente',
-    notes: 'Degradado en punta y textura.',
-    created_at: new Date(Date.now() - 3600000 * 1).toISOString(),
-  },
-  {
-    id: 'PAK-B-1091',
-    client_name: 'Mateo Salvatierra',
-    client_phone: '595985112244',
-    service_id: 'b-3',
-    staff_id: 'staff-3',
-    appointment_date: new Date().toISOString().split('T')[0],
-    appointment_time: '18:30',
-    price: 30000,
-    status: 'en_atencion',
-    notes: 'Perfilado de barba con toalla caliente.',
-    created_at: new Date(Date.now() - 3600000 * 2).toISOString(),
-  },
-];
-
-const INITIAL_SHOP_ORDERS: ShopOrderRecord[] = [
-  {
-    id: 'PAK-ORD-5012',
-    client_name: 'Nicolás Romero',
-    client_phone: '595983778899',
-    delivery_type: 'envio',
-    delivery_address: 'Barrio Obrero, Pilar, Ñeembucú',
-    delivery_cost: 15000,
-    subtotal: 210000,
-    total: 225000,
-    status: 'preparando',
-    notes: 'Entregar por la tarde.',
-    created_at: new Date(Date.now() - 3600000 * 3).toISOString(),
-    items: [
-      {
-        order_id: 'PAK-ORD-5012',
-        product_name: 'Decant 10ml - Bleu de Chanel (Eau de Parfum)',
-        quantity: 1,
-        unit_price: 95000,
-        subtotal: 95000,
-      },
-      {
-        order_id: 'PAK-ORD-5012',
-        product_name: 'Decant 10ml - Dior Sauvage Elixir',
-        quantity: 1,
-        unit_price: 115000,
-        subtotal: 115000,
-      },
-    ],
-  },
-  {
-    id: 'PAK-ORD-5013',
-    client_name: 'Valeria Duarte',
-    client_phone: '595981665544',
-    delivery_type: 'local',
-    delivery_cost: 0,
-    subtotal: 180000,
-    total: 180000,
-    status: 'confirmado',
-    notes: 'Pasa a retirar por el local (Conce Coiffure).',
-    created_at: new Date(Date.now() - 3600000 * 6).toISOString(),
-    items: [
-      {
-        order_id: 'PAK-ORD-5013',
-        product_name: 'Gorra New Era NY Yankees 9FORTY Black',
-        quantity: 1,
-        unit_price: 180000,
-        subtotal: 180000,
-      },
-    ],
-  },
-  {
-    id: 'PAK-ORD-5014',
-    client_name: 'Mariano Véliz',
-    client_phone: '5491177889900',
-    delivery_type: 'envio',
-    delivery_address: 'Olazábal 2800, Belgrano, CABA',
-    delivery_cost: 3500,
-    subtotal: 22000,
-    total: 25500,
-    status: 'pendiente',
-    notes: 'Billetera Bifold para regalo de cumpleaños.',
-    created_at: new Date(Date.now() - 3600000 * 1).toISOString(),
-    items: [
-      {
-        order_id: 'PAK-ORD-5014',
-        product_name: 'Billetera Bifold Cuero Genuino Carbon',
-        quantity: 1,
-        unit_price: 22000,
-        subtotal: 22000,
-      },
-    ],
-  },
-];
+const DEMO_CARWASH_APPOINTMENT_IDS = new Set(['PAK-CW-2041', 'PAK-CW-2042', 'PAK-CW-2043']);
+const DEMO_BARBER_APPOINTMENT_IDS = new Set(['PAK-B-1089', 'PAK-B-1090', 'PAK-B-1091']);
+const DEMO_SHOP_ORDER_IDS = new Set(['PAK-ORD-5012', 'PAK-ORD-5013', 'PAK-ORD-5014']);
+const DEMO_CARWASH_SERVICE_IDS = new Set(['cw-1', 'cw-2', 'cw-3', 'cw-4']);
+const DEMO_BARBER_SERVICE_IDS = new Set(['b-1', 'b-2', 'b-3', 'b-4', 'b-5', 'b-6']);
 
 // Helper seguro para localStorage
 function readStorage<T>(key: string, fallback: T): T {
@@ -251,6 +80,12 @@ function writeStorage<T>(key: string, value: T): void {
   } catch (err) {
     console.error(`Error guardando ${key} en localStorage:`, err);
   }
+}
+
+function removeDemoRecords<T extends { id: string }>(key: string, records: T[], demoIds: Set<string>): T[] {
+  const cleaned = records.filter((record) => !demoIds.has(record.id));
+  if (cleaned.length !== records.length) writeStorage(key, cleaned);
+  return cleaned;
 }
 
 // =============================================================================
@@ -287,7 +122,11 @@ export function deleteProduct(id: string): Product[] {
 // GESTIÓN DE SERVICIOS CAR WASH
 // =============================================================================
 export function getStoredCarwashServices(): CarwashService[] {
-  return readStorage<CarwashService[]>(KEYS.CARWASH_SERVICES, CARWASH_SERVICES);
+  return removeDemoRecords(
+    KEYS.CARWASH_SERVICES,
+    readStorage<CarwashService[]>(KEYS.CARWASH_SERVICES, []),
+    DEMO_CARWASH_SERVICE_IDS,
+  );
 }
 
 export function saveCarwashService(service: CarwashService): CarwashService[] {
@@ -317,9 +156,10 @@ export function deleteCarwashService(id: string): CarwashService[] {
 // GESTIÓN DE TURNOS CAR WASH
 // =============================================================================
 export function getStoredCarwashAppointments(): CarwashAppointmentRecord[] {
-  return readStorage<CarwashAppointmentRecord[]>(
+  return removeDemoRecords(
     KEYS.CARWASH_APPOINTMENTS,
-    INITIAL_CARWASH_APPOINTMENTS
+    readStorage<CarwashAppointmentRecord[]>(KEYS.CARWASH_APPOINTMENTS, []),
+    DEMO_CARWASH_APPOINTMENT_IDS,
   );
 }
 
@@ -362,21 +202,11 @@ export function deleteCarwashAppointmentLocal(id: string): CarwashAppointmentRec
 // GESTIÓN DE SERVICIOS & STAFF DE BARBERÍA
 // =============================================================================
 export function getStoredBarberServices(): BarberService[] {
-  const current = readStorage<BarberService[]>(KEYS.BARBER_SERVICES, BARBER_SERVICES);
-  let changed = false;
-  const updated = current.map((service) => {
-    if (service.id === 'b-4' && service.name === 'Combo VIP: Corte + Barba + Bebida') {
-      changed = true;
-      return {
-        ...service,
-        name: BARBER_SERVICES[3].name,
-        description: BARBER_SERVICES[3].description,
-      };
-    }
-    return service;
-  });
-  if (changed) writeStorage(KEYS.BARBER_SERVICES, updated);
-  return updated;
+  return removeDemoRecords(
+    KEYS.BARBER_SERVICES,
+    readStorage<BarberService[]>(KEYS.BARBER_SERVICES, []),
+    DEMO_BARBER_SERVICE_IDS,
+  );
 }
 
 export function saveBarberService(service: BarberService): BarberService[] {
@@ -451,9 +281,10 @@ export function deleteBarberStaff(id: string): BarberStaff[] {
 // GESTIÓN DE TURNOS BARBERÍA
 // =============================================================================
 export function getStoredBarberAppointments(): BarberAppointmentRecord[] {
-  return readStorage<BarberAppointmentRecord[]>(
+  return removeDemoRecords(
     KEYS.BARBER_APPOINTMENTS,
-    INITIAL_BARBER_APPOINTMENTS
+    readStorage<BarberAppointmentRecord[]>(KEYS.BARBER_APPOINTMENTS, []),
+    DEMO_BARBER_APPOINTMENT_IDS,
   );
 }
 
@@ -496,7 +327,11 @@ export function deleteBarberAppointmentLocal(id: string): BarberAppointmentRecor
 // GESTIÓN DE PEDIDOS (TELEPHONE SHOP)
 // =============================================================================
 export function getStoredShopOrders(): ShopOrderRecord[] {
-  return readStorage<ShopOrderRecord[]>(KEYS.SHOP_ORDERS, INITIAL_SHOP_ORDERS);
+  return removeDemoRecords(
+    KEYS.SHOP_ORDERS,
+    readStorage<ShopOrderRecord[]>(KEYS.SHOP_ORDERS, []),
+    DEMO_SHOP_ORDER_IDS,
+  );
 }
 
 export function saveShopOrder(order: ShopOrderRecord): ShopOrderRecord[] {
@@ -638,16 +473,16 @@ export function getUnifiedClients(): UnifiedClient[] {
   return Array.from(clientMap.values()).sort((a, b) => b.totalSpent - a.totalSpent);
 }
 
-// Reset completo a datos iniciales
+// Reset to empty booking and service catalogs.
 export function resetAllDataToDefault(): void {
   if (typeof window === 'undefined') return;
   localStorage.setItem(KEYS.PRODUCTS, JSON.stringify(STORE_PRODUCTS));
-  localStorage.setItem(KEYS.CARWASH_SERVICES, JSON.stringify(CARWASH_SERVICES));
-  localStorage.setItem(KEYS.CARWASH_APPOINTMENTS, JSON.stringify(INITIAL_CARWASH_APPOINTMENTS));
-  localStorage.setItem(KEYS.BARBER_SERVICES, JSON.stringify(BARBER_SERVICES));
+  localStorage.setItem(KEYS.CARWASH_SERVICES, JSON.stringify([]));
+  localStorage.setItem(KEYS.CARWASH_APPOINTMENTS, JSON.stringify([]));
+  localStorage.setItem(KEYS.BARBER_SERVICES, JSON.stringify([]));
   localStorage.setItem(KEYS.BARBER_STAFF, JSON.stringify(BARBER_STAFF));
-  localStorage.setItem(KEYS.BARBER_APPOINTMENTS, JSON.stringify(INITIAL_BARBER_APPOINTMENTS));
-  localStorage.setItem(KEYS.SHOP_ORDERS, JSON.stringify(INITIAL_SHOP_ORDERS));
+  localStorage.setItem(KEYS.BARBER_APPOINTMENTS, JSON.stringify([]));
+  localStorage.setItem(KEYS.SHOP_ORDERS, JSON.stringify([]));
   localStorage.setItem(KEYS.SETTINGS, JSON.stringify(DEFAULT_SETTINGS));
   window.dispatchEvent(new Event('pakova_storage_update'));
 }
