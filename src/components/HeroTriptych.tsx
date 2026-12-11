@@ -186,7 +186,7 @@ export const HeroTriptych: React.FC = () => {
           
           {/* COLUMN 1 CONTENT: PAKOVA CAR WASH (Visual center: ~17.5%) */}
           <div
-            className="absolute top-0 bottom-0 left-[2%] w-[27%] flex flex-col justify-end pb-8 sm:pb-12 items-center text-center px-4"
+            className="absolute top-0 bottom-0 left-[1%] w-[25%] flex flex-col justify-end pb-8 sm:pb-12 items-center text-center px-4"
           >
             <div className="w-full max-w-[340px] flex flex-col items-center">
               {/* Official Logo */}
@@ -242,7 +242,7 @@ export const HeroTriptych: React.FC = () => {
 
           {/* COLUMN 2 CONTENT: TELEPHONE SHOP (Visual center: ~49.0%) */}
           <div
-            className="absolute top-0 bottom-0 left-[34%] w-[31%] flex flex-col justify-end pb-8 sm:pb-12 items-center text-center px-4"
+            className="absolute top-0 bottom-0 left-[36.8%] w-[23%] flex flex-col justify-end pb-8 sm:pb-12 items-center text-center px-4"
           >
             <div className="w-full max-w-[340px] flex flex-col items-center">
               {/* Official Logo */}
@@ -300,7 +300,7 @@ export const HeroTriptych: React.FC = () => {
 
           {/* COLUMN 3 CONTENT: PAKOVA BARBER (Visual center: ~82.0%) */}
           <div
-            className="absolute top-0 bottom-0 left-[68%] w-[30%] flex flex-col justify-end pb-8 sm:pb-12 items-center text-center px-4"
+            className="absolute top-0 bottom-0 left-[71.5%] w-[27%] flex flex-col justify-end pb-8 sm:pb-12 items-center text-center px-4"
           >
             <div className="w-full max-w-[340px] flex flex-col items-center">
               {/* Official Logo */}
