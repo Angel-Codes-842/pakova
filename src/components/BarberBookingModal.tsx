@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { X, Scissors, CheckCircle2, ChevronRight, Phone } from 'lucide-react';
 import { BARBER_SERVICES, BARBER_STAFF } from '@/data/mockData';
 import { BarberService, BarberStaff, BookingAppointment } from '@/types';
-import { createWhatsAppUrl } from '@/utils/whatsapp';
+import { createWhatsAppUrl, formatPrice } from '@/utils/whatsapp';
 import { getStoredBarberServices } from '@/lib/adminStore';
 import {
   getActiveBarberServices,
@@ -178,7 +178,7 @@ export const BarberBookingModal: React.FC<BarberBookingModalProps> = ({
                 </div>
                 <div className="flex justify-between py-1">
                   <span className="text-gray-400">Total a abonar en el local:</span>
-                  <span className="font-bold text-white text-sm">${confirmedBooking.price.toLocaleString('es-AR')}</span>
+                  <span className="font-bold text-white text-sm">{formatPrice(confirmedBooking.price)}</span>
                 </div>
               </div>
 
@@ -274,7 +274,7 @@ export const BarberBookingModal: React.FC<BarberBookingModalProps> = ({
                         </div>
                         <div className="text-right shrink-0 ml-4">
                           <span className="text-base font-extrabold text-amber-400">
-                            ${srv.price.toLocaleString('es-AR')}
+                            {formatPrice(srv.price)}
                           </span>
                         </div>
                       </div>
@@ -395,7 +395,7 @@ export const BarberBookingModal: React.FC<BarberBookingModalProps> = ({
               {step === detailsStep && (
                 <form onSubmit={handleConfirm} className="space-y-4">
                   <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200">
-                    Resumen: <strong>{selectedService.name}</strong> con <strong>{selectedStaff.name}</strong> el <strong>{selectedDate} a las {selectedTime} hs</strong> (${selectedService.price.toLocaleString('es-AR')})
+                    Resumen: <strong>{selectedService.name}</strong> con <strong>{selectedStaff.name}</strong> el <strong>{selectedDate} a las {selectedTime} hs</strong> ({formatPrice(selectedService.price)})
                   </div>
 
                   <div>

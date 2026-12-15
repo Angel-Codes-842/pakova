@@ -6,7 +6,7 @@ import type {
   ShopOrderItemRecord,
   ShopOrderRecord,
 } from '@/lib/supabase';
-import type { BarberService, BarberStaff, CarwashService, Product } from '@/types';
+import type { BarberService, BarberStaff, CarwashExtra, CarwashService, Product } from '@/types';
 
 export const runtime = 'nodejs';
 
@@ -82,7 +82,7 @@ function validCarwashAppointment(value: unknown): value is Omit<CarwashAppointme
     typeof value.include_engine === 'boolean' &&
     typeof value.include_scent === 'boolean' &&
     isDate(value.appointment_date) &&
-    isTime(value.appointment_time) &&
+    (value.appointment_time === 'A coordinar' || isTime(value.appointment_time)) &&
     isAmount(value.total_price) &&
     typeof value.status === 'string' &&
     carwashStatuses.includes(value.status as CarwashAppointmentRecord['status']) &&
@@ -120,6 +120,18 @@ function validCarwashService(value: unknown): value is CarwashService {
     Array.isArray(value.features) &&
     value.features.length <= 20 &&
     value.features.every((feature) => isText(feature, 1, 160))
+  );
+}
+
+function validCarwashExtra(value: unknown): value is CarwashExtra {
+  return (
+    isRecord(value) &&
+    (value.id === 'engine' || value.id === 'scent') &&
+    isText(value.name, 1, 120) &&
+    isText(value.description, 0, 500) &&
+    isAmount(value.price) &&
+    Number.isInteger(value.price) &&
+    typeof value.isActive === 'boolean'
   );
 }
 
@@ -424,6 +436,34 @@ export async function POST(request: Request) {
           .maybeSingle();
         if (error) return databaseFailure('Could not deactivate Car Wash service:', error);
         if (!data) return invalidRequest('No se encontró el servicio de Car Wash.', 404);
+        return NextResponse.json({ data: true }, { headers: { 'Cache-Control': 'no-store' } });
+      }
+      case 'getCarwashExtras': {
+        const { data, error } = await client
+          .from('carwash_extras')
+          .select('id, name, description, price, is_active')
+          .order('id');
+        if (error) return databaseFailure('Could not load Car Wash extras:', error);
+        const extras = (data || []).map((extra) => ({
+          id: extra.id,
+          name: extra.name,
+          description: extra.description,
+          price: Number(extra.price),
+          isActive: extra.is_active,
+        }));
+        return NextResponse.json({ data: extras }, { headers: { 'Cache-Control': 'no-store' } });
+      }
+      case 'saveCarwashExtra': {
+        const extra = input('extra');
+        if (!validCarwashExtra(extra)) return invalidRequest('Los datos del adicional no son válidos.');
+        const { error } = await client.from('carwash_extras').upsert({
+          id: extra.id,
+          name: extra.name.trim(),
+          description: extra.description.trim(),
+          price: extra.price,
+          is_active: extra.isActive,
+        });
+        if (error) return databaseFailure('Could not save Car Wash extra:', error);
         return NextResponse.json({ data: true }, { headers: { 'Cache-Control': 'no-store' } });
       }
       case 'saveBarberService': {

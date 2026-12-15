@@ -42,6 +42,15 @@ CREATE TABLE IF NOT EXISTS public.carwash_services (
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS public.carwash_extras (
+  id TEXT PRIMARY KEY CHECK (id IN ('engine', 'scent')),
+  name TEXT NOT NULL CHECK (char_length(name) BETWEEN 1 AND 120),
+  description TEXT NOT NULL CHECK (char_length(description) <= 500),
+  price NUMERIC(10, 2) NOT NULL CHECK (price >= 0),
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+);
+
 CREATE TABLE IF NOT EXISTS public.carwash_appointments (
   id TEXT PRIMARY KEY, -- Ej: 'PAK-CW-2041'
   profile_id UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
@@ -159,6 +168,7 @@ CREATE TABLE IF NOT EXISTS public.shop_order_items (
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.carwash_vehicle_types ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.carwash_services ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.carwash_extras ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.carwash_appointments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.barber_staff ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.barber_booking_settings ENABLE ROW LEVEL SECURITY;
@@ -170,6 +180,14 @@ ALTER TABLE public.shop_order_items ENABLE ROW LEVEL SECURITY;
 
 -- Políticas de Lectura Pública (Cualquier visitante puede ver el catálogo y servicios)
 CREATE POLICY "Servicios Car Wash visibles públicamente" ON public.carwash_services FOR SELECT USING (is_active = true);
+DROP POLICY IF EXISTS "Adicionales activos de Car Wash visibles públicamente" ON public.carwash_extras;
+CREATE POLICY "Adicionales activos de Car Wash visibles públicamente"
+  ON public.carwash_extras FOR SELECT TO anon, authenticated USING (is_active = TRUE);
+DROP POLICY IF EXISTS "Administradores gestionan adicionales de Car Wash" ON public.carwash_extras;
+CREATE POLICY "Administradores gestionan adicionales de Car Wash"
+  ON public.carwash_extras FOR ALL TO authenticated
+  USING ((auth.jwt() -> 'app_metadata' ->> 'role') = 'admin')
+  WITH CHECK ((auth.jwt() -> 'app_metadata' ->> 'role') = 'admin');
 CREATE POLICY "Vehículos Car Wash visibles públicamente" ON public.carwash_vehicle_types FOR SELECT USING (true);
 CREATE POLICY "Servicios Barbería visibles públicamente" ON public.barber_services FOR SELECT USING (is_active = true);
 CREATE POLICY "Barberos visibles públicamente" ON public.barber_staff FOR SELECT USING (is_active = true);
@@ -205,6 +223,9 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON public.barber_staff TO authenticated;
 REVOKE INSERT, UPDATE, DELETE ON public.carwash_services, public.barber_services FROM PUBLIC, anon;
 GRANT SELECT ON public.carwash_services, public.barber_services TO anon, authenticated;
 GRANT INSERT, UPDATE, DELETE ON public.carwash_services, public.barber_services TO authenticated;
+REVOKE ALL ON public.carwash_extras FROM PUBLIC, anon;
+GRANT SELECT ON public.carwash_extras TO anon, authenticated;
+GRANT INSERT, UPDATE, DELETE ON public.carwash_extras TO authenticated;
 
 -- Solo administradores autenticados pueden consultar o gestionar datos de clientes.
 CREATE POLICY "Administradores gestionan turnos Car Wash"
@@ -253,6 +274,11 @@ TO authenticated;
 -- -----------------------------------------------------------------------------
 -- 6. DATOS INICIALES (SEED DATA REALISTA DE PAKOVA)
 -- -----------------------------------------------------------------------------
+INSERT INTO public.carwash_extras (id, name, description, price, is_active) VALUES
+  ('engine', 'Lavado de Motor a Vapor', 'Limpieza de motor mediante vapor.', 35000, TRUE),
+  ('scent', 'Aromatizante Luxury Black Ice', 'Aromatizante para el interior del vehículo.', 15000, TRUE)
+ON CONFLICT (id) DO NOTHING;
+
 
 -- Tipos de Vehículo
 INSERT INTO public.carwash_vehicle_types (id, name, surcharge_multiplier) VALUES

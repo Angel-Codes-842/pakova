@@ -5,7 +5,6 @@ import Link from 'next/link';
 import {
   ArrowLeft,
   Calendar,
-  Clock,
   Car,
   ShieldCheck,
   Droplets,
@@ -16,10 +15,15 @@ import {
   ArrowRight,
 } from 'lucide-react';
 import { VEHICLE_TYPES } from '@/data/mockData';
-import { CarwashService, VehicleType } from '@/types';
+import { CarwashExtra, CarwashService, VehicleType } from '@/types';
 import { createWhatsAppUrl, formatPrice } from '@/utils/whatsapp';
-import { getStoredCarwashServices, saveCarwashAppointment } from '@/lib/adminStore';
 import {
+  getStoredCarwashExtras,
+  getStoredCarwashServices,
+  saveCarwashAppointment,
+} from '@/lib/adminStore';
+import {
+  getActiveCarwashExtras,
   getActiveCarwashServices,
   isSupabaseConfigured,
 } from '@/lib/supabase';
@@ -28,8 +32,11 @@ import { TurnstileField } from '@/components/TurnstileField';
 
 export default function CarwashPage() {
   const [services, setServices] = useState<CarwashService[]>([]);
+  const [extras, setExtras] = useState<CarwashExtra[]>([]);
   const [isServicesLoading, setIsServicesLoading] = useState(true);
   const [servicesError, setServicesError] = useState(false);
+  const [isExtrasLoading, setIsExtrasLoading] = useState(true);
+  const [extrasError, setExtrasError] = useState(false);
   const [selectedVehicle, setSelectedVehicle] = useState<VehicleType>(VEHICLE_TYPES[0]);
   const [selectedService, setSelectedService] = useState<CarwashService | null>(null);
   const activeService = selectedService ?? services[0] ?? null;
@@ -66,8 +73,46 @@ export default function CarwashPage() {
       window.removeEventListener('pakova_storage_update', refreshServices);
     };
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    const loadExtras = async () => {
+      if (active) setIsExtrasLoading(true);
+      try {
+        const loaded = isSupabaseConfigured
+          ? await getActiveCarwashExtras()
+          : getStoredCarwashExtras();
+        if (active) {
+          setExtras(loaded);
+          setExtrasError(false);
+        }
+      } catch (error) {
+        console.error('Error al cargar los adicionales de Car Wash:', error);
+        if (active) {
+          setExtras([]);
+          setExtrasError(true);
+        }
+      } finally {
+        if (active) setIsExtrasLoading(false);
+      }
+    };
+    const refreshExtras = () => void loadExtras();
+    refreshExtras();
+    window.addEventListener('focus', refreshExtras);
+    window.addEventListener('storage', refreshExtras);
+    window.addEventListener('pakova_storage_update', refreshExtras);
+    return () => {
+      active = false;
+      window.removeEventListener('focus', refreshExtras);
+      window.removeEventListener('storage', refreshExtras);
+      window.removeEventListener('pakova_storage_update', refreshExtras);
+    };
+  }, []);
+  useEffect(() => {
+    if (!extras.some((extra) => extra.id === 'engine')) setIncludeEngine(false);
+    if (!extras.some((extra) => extra.id === 'scent')) setIncludeScent(false);
+  }, [extras]);
   const [selectedDate, setSelectedDate] = useState<string>('Hoy, ' + new Date().toLocaleDateString('es-AR', { weekday: 'short', day: 'numeric', month: 'short' }));
-  const [selectedTime, setSelectedTime] = useState<string>('14:30');
   
   // Client & Vehicle form
   const [clientName, setClientName] = useState<string>('');
@@ -88,8 +133,6 @@ export default function CarwashPage() {
     { label: 'Sábado', value: 'Sábado, 31 Oct' },
   ];
 
-  const times = ['08:30', '10:00', '11:30', '13:00', '14:30', '16:00', '17:30', '19:00'];
-
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [confirmedId, setConfirmedId] = useState<string | null>(null);
   const [confirmedWhatsAppUrl, setConfirmedWhatsAppUrl] = useState<string | null>(null);
@@ -100,8 +143,13 @@ export default function CarwashPage() {
   const basePrice = activeService
     ? Math.round(activeService.basePrice * selectedVehicle.surchargeMultiplier)
     : 0;
-  const enginePrice = includeEngine ? 35000 : 0;
-  const scentPrice = includeScent ? 15000 : 0;
+  const engineExtra = extras.find((extra) => extra.id === 'engine');
+  const scentExtra = extras.find((extra) => extra.id === 'scent');
+  const selectedExtras = extras.filter((extra) =>
+    (extra.id === 'engine' && includeEngine) || (extra.id === 'scent' && includeScent)
+  );
+  const enginePrice = includeEngine && engineExtra ? engineExtra.price : 0;
+  const scentPrice = includeScent && scentExtra ? scentExtra.price : 0;
   const totalPrice = basePrice + enginePrice + scentPrice;
 
   const handleBookingSubmit = async (e: React.FormEvent) => {
@@ -128,6 +176,7 @@ export default function CarwashPage() {
     const isoDate = today.toISOString().split('T')[0];
 
     let confirmedTotalPrice = totalPrice;
+    let confirmedExtras = selectedExtras;
     try {
       const appointment = {
         id: appointmentId,
@@ -140,21 +189,32 @@ export default function CarwashPage() {
         include_engine: includeEngine,
         include_scent: includeScent,
         appointment_date: isoDate,
-        appointment_time: selectedTime,
+        appointment_time: 'A coordinar',
         total_price: totalPrice,
         status: 'pendiente' as const,
         notes: `${selectedDate} | ${notes.trim() || 'Sin notas especiales'}`,
       };
       if (isSupabaseConfigured) {
-        const saved = await submitPublicForm<{ total_price: number }>(
+        const saved = await submitPublicForm<{
+          total_price: number;
+          included_extras: CarwashExtra[];
+        }>(
           'carwash',
           appointment,
           turnstileToken,
         );
-        if (!saved || typeof saved.total_price !== 'number') {
-          throw new Error('El servidor no devolvió el precio confirmado.');
+        if (
+          !saved ||
+          typeof saved.total_price !== 'number' ||
+          !Array.isArray(saved.included_extras) ||
+          saved.included_extras.some((extra) =>
+            typeof extra?.name !== 'string' || typeof extra.price !== 'number'
+          )
+        ) {
+          throw new Error('El servidor no devolvió el precio y los adicionales confirmados.');
         }
         confirmedTotalPrice = saved.total_price;
+        confirmedExtras = saved.included_extras;
       } else if (process.env.NODE_ENV === 'production') {
         throw new Error('Las reservas no están disponibles porque falta configurar Supabase.');
       } else {
@@ -174,8 +234,8 @@ export default function CarwashPage() {
 • *Patente:* ${vehiclePlate ? vehiclePlate.trim().toUpperCase() : 'A confirmar'}
 
 • *Servicio:* ${activeService.name}
-${includeEngine ? '• *Extra:* Lavado de Motor a Vapor (+ Gs. 35.000)\n' : ''}${includeScent ? '• *Extra:* Aromatizante Luxury Black Ice (+ Gs. 15.000)\n' : ''}• *Fecha:* ${selectedDate}
-• *Horario:* ${selectedTime} hs
+${confirmedExtras.map((extra) => `• *Extra:* ${extra.name} (+ ${formatPrice(extra.price)})\n`).join('')}• *Fecha:* ${selectedDate}
+• *Horario:* A coordinar por WhatsApp
 
 • *TOTAL ESTIMADO:* ${formatPrice(confirmedTotalPrice)}
 ${notes.trim() ? `• *Notas:* ${notes.trim()}\n` : ''}-----------------------------------------
@@ -391,49 +451,50 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Car Was
                 <span className="text-[11px] uppercase tracking-wider font-semibold text-gray-400 block mb-2">
                   Adicionales Opcionales:
                 </span>
-                
-                <label className="flex items-center justify-between gap-3 p-3 rounded-xl bg-[#08090B]/40 border border-white/[0.05] cursor-pointer hover:border-white/10">
-                  <div className="flex min-w-0 items-center gap-3">
-                    <input
-                      type="checkbox"
-                      checked={includeEngine}
-                      onChange={(e) => setIncludeEngine(e.target.checked)}
-                      className="icon-sm rounded text-[#20BFFF] focus:ring-0 bg-black border-white/20 cursor-pointer"
-                    />
-                    <div>
-                      <span className="text-xs font-semibold text-white block">Lavado de Motor a Vapor Profesional</span>
-                      <span className="text-[11px] text-gray-400">Desengrasado seguro con protección dieléctrica</span>
+                {isExtrasLoading ? (
+                  <p className="text-xs text-gray-500">Cargando adicionales...</p>
+                ) : extrasError ? (
+                  <p role="alert" className="text-xs text-amber-300">
+                    No se pudieron cargar los adicionales. Puedes continuar sin seleccionarlos.
+                  </p>
+                ) : extras.length === 0 ? (
+                  <p className="text-xs text-gray-500">No hay adicionales disponibles.</p>
+                ) : extras.map((extra) => (
+                  <label
+                    key={extra.id}
+                    className="flex items-center justify-between gap-3 p-3 rounded-xl bg-[#08090B]/40 border border-white/[0.05] cursor-pointer hover:border-white/10"
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <input
+                        type="checkbox"
+                        checked={extra.id === 'engine' ? includeEngine : includeScent}
+                        onChange={(event) => {
+                          if (extra.id === 'engine') setIncludeEngine(event.target.checked);
+                          else setIncludeScent(event.target.checked);
+                        }}
+                        className="icon-sm rounded text-[#20BFFF] focus:ring-0 bg-black border-white/20 cursor-pointer"
+                      />
+                      <div>
+                        <span className="text-xs font-semibold text-white block">{extra.name}</span>
+                        <span className="text-[11px] text-gray-400">{extra.description}</span>
+                      </div>
                     </div>
-                  </div>
-                  <span className="shrink-0 whitespace-nowrap text-xs font-bold text-white">+ $9.000</span>
-                </label>
-
-                <label className="flex items-center justify-between gap-3 p-3 rounded-xl bg-[#08090B]/40 border border-white/[0.05] cursor-pointer hover:border-white/10">
-                  <div className="flex min-w-0 items-center gap-3">
-                    <input
-                      type="checkbox"
-                      checked={includeScent}
-                      onChange={(e) => setIncludeScent(e.target.checked)}
-                      className="icon-sm rounded text-[#20BFFF] focus:ring-0 bg-black border-white/20 cursor-pointer"
-                    />
-                    <div>
-                      <span className="text-xs font-semibold text-white block">Aromatizante Premium Luxury Black Ice</span>
-                      <span className="text-[11px] text-gray-400">Difusor de madera noble para habitáculo</span>
-                    </div>
-                  </div>
-                  <span className="shrink-0 whitespace-nowrap text-xs font-bold text-white">+ $4.500</span>
-                </label>
+                    <span className="shrink-0 whitespace-nowrap text-xs font-bold text-white">
+                      + {formatPrice(extra.price)}
+                    </span>
+                  </label>
+                ))}
               </div>
             </section>
 
-            {/* Step 3: Date & Time Picker */}
+            {/* Step 3: Date Picker */}
             <section className="bg-[#111318] p-5 sm:p-6 rounded-2xl border border-white/[0.08]">
               <div className="flex items-center gap-2 mb-4">
                 <span className="icon-md rounded-lg bg-[#20BFFF]/10 border border-[#20BFFF]/30 text-[#20BFFF] text-xs font-bold flex items-center justify-center">
                   3
                 </span>
                 <h2 className="text-sm sm:text-base font-bold text-white uppercase tracking-wider">
-                  Día y Horario
+                  Día del Turno
                 </h2>
               </div>
 
@@ -458,26 +519,6 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Car Was
                 </div>
               </div>
 
-              {/* Time Selection */}
-              <div>
-                <span className="text-xs font-semibold text-gray-300 block mb-2">Selecciona el horario:</span>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  {times.map((t) => (
-                    <button
-                      key={t}
-                      type="button"
-                      onClick={() => setSelectedTime(t)}
-                      className={`min-h-11 py-2 px-3 rounded-xl text-xs font-medium border text-center transition-all ${
-                        selectedTime === t
-                          ? 'bg-[#20BFFF] text-[#08090B] border-[#20BFFF] font-bold shadow-md'
-                          : 'bg-[#08090B]/60 border-white/[0.06] text-gray-300 hover:border-white/20'
-                      }`}
-                    >
-                      {t} hs
-                    </button>
-                  ))}
-                </div>
-              </div>
             </section>
 
             {/* Step 4: Client & Vehicle Details */}
@@ -588,7 +629,7 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Car Was
                 <div className="flex justify-between py-1 border-b border-white/[0.05]">
                   <span className="text-gray-400">Fecha y Turno:</span>
                   <span className="font-semibold text-[#20BFFF] text-right">
-                    {selectedDate} a las {selectedTime} hs
+                    {selectedDate} · Horario a coordinar
                   </span>
                 </div>
 
@@ -601,19 +642,12 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Car Was
                   </div>
                 )}
 
-                {includeEngine && (
-                  <div className="flex justify-between py-1 border-b border-white/[0.05]">
-                    <span className="text-gray-400">+ Motor a Vapor:</span>
-                    <span className="font-semibold text-white">Gs. 35.000</span>
+                {selectedExtras.map((extra) => (
+                  <div key={extra.id} className="flex justify-between py-1 border-b border-white/[0.05]">
+                    <span className="text-gray-400">+ {extra.name}:</span>
+                    <span className="font-semibold text-white">{formatPrice(extra.price)}</span>
                   </div>
-                )}
-
-                {includeScent && (
-                  <div className="flex justify-between py-1 border-b border-white/[0.05]">
-                    <span className="text-gray-400">+ Aromatizante Luxury:</span>
-                    <span className="font-semibold text-white">Gs. 15.000</span>
-                  </div>
-                )}
+                ))}
 
                 <div className="flex justify-between items-baseline pt-3">
                   <span className="text-sm font-bold text-gray-300">Total a Pagar:</span>

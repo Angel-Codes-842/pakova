@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import type { BarberService, BarberStaff, CarwashService, Product } from '@/types';
+import type { BarberService, BarberStaff, CarwashExtra, CarwashService, Product } from '@/types';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
@@ -59,6 +59,29 @@ export interface CarwashAppointmentRecord {
   status: 'pendiente' | 'confirmado' | 'en_lavado' | 'listo' | 'completado' | 'cancelado';
   notes?: string;
   created_at?: string;
+}
+
+function mapCarwashExtra(row: {
+  id: string;
+  name: string;
+  description: string;
+  price: number;
+  is_active: boolean;
+}): CarwashExtra {
+  if (row.id !== 'engine' && row.id !== 'scent') {
+    throw new Error('El catálogo de adicionales de Car Wash contiene un identificador inválido.');
+  }
+  const price = Number(row.price);
+  if (!Number.isFinite(price) || price < 0) {
+    throw new Error(`El precio del adicional "${row.id}" no es válido.`);
+  }
+  return {
+    id: row.id,
+    name: row.name,
+    description: row.description,
+    price,
+    isActive: row.is_active,
+  };
 }
 
 export interface BarberAppointmentRecord {
@@ -121,6 +144,25 @@ export async function getActiveCarwashServices(): Promise<CarwashService[]> {
     durationMinutes: Number(service.duration_minutes),
     features: Array.isArray(service.features) ? service.features : [],
   }));
+}
+
+export async function getActiveCarwashExtras(): Promise<CarwashExtra[]> {
+  if (!supabase) throw new Error('Supabase no está configurado.');
+  const { data, error } = await supabase
+    .from('carwash_extras')
+    .select('id, name, description, price, is_active')
+    .eq('is_active', true)
+    .order('id');
+  if (error) throw error;
+  return (data || []).map(mapCarwashExtra);
+}
+
+export async function getCarwashExtras(): Promise<CarwashExtra[]> {
+  return callAdminApi<CarwashExtra[]>('getCarwashExtras');
+}
+
+export async function saveCarwashExtraToSupabase(extra: CarwashExtra): Promise<void> {
+  await callAdminApi('saveCarwashExtra', { extra });
 }
 
 export async function saveCarwashServiceToSupabase(service: CarwashService): Promise<void> {

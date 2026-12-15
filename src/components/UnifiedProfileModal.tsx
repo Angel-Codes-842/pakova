@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { X, Calendar, Car, Scissors, ShoppingBag, Clock, CheckCircle2, AlertCircle } from 'lucide-react';
 import { BookingAppointment } from '@/types';
+import { formatPrice } from '@/utils/whatsapp';
 
 interface UnifiedProfileModalProps {
   isOpen: boolean;
@@ -169,7 +170,7 @@ export const UnifiedProfileModal: React.FC<UnifiedProfileModalProps> = ({
 
                       <div className="text-right">
                         <span className="text-sm font-extrabold text-white block">
-                          ${b.price.toLocaleString('es-AR')}
+                          {formatPrice(b.price)}
                         </span>
                         <span className="inline-flex items-center gap-1 text-[10px] text-emerald-400 mt-1 font-semibold">
                           <CheckCircle2 className="icon-sm" /> Confirmado
@@ -180,7 +181,11 @@ export const UnifiedProfileModal: React.FC<UnifiedProfileModalProps> = ({
                     <div className="mt-3 pt-3 border-t border-white/5 flex items-center justify-between text-xs text-gray-400">
                       <div className="flex items-center gap-2">
                         <Clock className="w-3.5 h-3.5 text-gray-400" />
-                        <span>{b.date} a las {b.time} hs</span>
+                        <span>
+                          {b.serviceType === 'carwash' && b.time === 'A coordinar'
+                            ? `${b.date} · Horario a coordinar`
+                            : `${b.date} a las ${b.time} hs`}
+                        </span>
                       </div>
                       <span className="text-gray-500">Cliente: {b.clientName}</span>
                     </div>

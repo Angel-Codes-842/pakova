@@ -8,6 +8,7 @@ import type {
   ShopOrderItemRecord,
   ShopOrderRecord,
 } from '@/lib/supabase';
+import type { CarwashExtra } from '@/types';
 
 export const runtime = 'nodejs';
 
@@ -71,7 +72,7 @@ function validateCarwash(data: unknown): CarwashAppointmentRecord | null {
     typeof data.include_engine !== 'boolean' ||
     typeof data.include_scent !== 'boolean' ||
     !isDate(data.appointment_date) ||
-    !isTime(data.appointment_time) ||
+    (data.appointment_time !== 'A coordinar' && !isTime(data.appointment_time)) ||
     !isOptionalText(data.notes, 1000)
   ) {
     return null;
@@ -209,10 +210,15 @@ function validateSubmission(submission: SubmissionBody): ValidatedSubmission | n
   return record ? { kind: submission.kind, record } : null;
 }
 
+interface PricingResult {
+  valid: boolean;
+  carwashExtras: CarwashExtra[];
+}
+
 async function applyServerPricing(
   client: SupabaseClient,
   submission: ValidatedSubmission,
-): Promise<boolean> {
+): Promise<PricingResult> {
   if (submission.kind === 'carwash') {
     const [serviceResult, vehicleResult] = await Promise.all([
       client
@@ -229,16 +235,46 @@ async function applyServerPricing(
     ]);
     if (serviceResult.error) throw serviceResult.error;
     if (vehicleResult.error) throw vehicleResult.error;
-    if (!serviceResult.data || !vehicleResult.data) return false;
+    if (!serviceResult.data || !vehicleResult.data) return { valid: false, carwashExtras: [] };
 
     const basePrice = Number(serviceResult.data.base_price);
     const multiplier = Number(vehicleResult.data.surcharge_multiplier);
+    const selectedIds: CarwashExtra['id'][] = [
+      ...(submission.record.include_engine ? ['engine' as const] : []),
+      ...(submission.record.include_scent ? ['scent' as const] : []),
+    ];
+    let carwashExtras: CarwashExtra[] = [];
+    if (selectedIds.length > 0) {
+      const { data, error } = await client
+        .from('carwash_extras')
+        .select('id, name, description, price, is_active')
+        .in('id', selectedIds);
+      if (error) throw error;
+      if (!data || data.length !== selectedIds.length) return { valid: false, carwashExtras: [] };
+      carwashExtras = data.map((extra) => {
+        if (extra.id !== 'engine' && extra.id !== 'scent') {
+          throw new Error('The Car Wash extras catalog contains an invalid identifier.');
+        }
+        return {
+          id: extra.id,
+          name: extra.name,
+          description: extra.description,
+          price: Number(extra.price),
+          isActive: extra.is_active,
+        };
+      });
+      if (carwashExtras.some((extra) => !extra.isActive || !isAmount(extra.price))) {
+        return { valid: false, carwashExtras: [] };
+      }
+    }
+
     const total = Math.round(basePrice * multiplier)
-      + (submission.record.include_engine ? 35000 : 0)
-      + (submission.record.include_scent ? 15000 : 0);
-    if (!isAmount(basePrice) || !isAmount(multiplier) || !isAmount(total)) return false;
+      + carwashExtras.reduce((sum, extra) => sum + extra.price, 0);
+    if (!isAmount(basePrice) || !isAmount(multiplier) || !isAmount(total)) {
+      return { valid: false, carwashExtras: [] };
+    }
     submission.record.total_price = total;
-    return true;
+    return { valid: true, carwashExtras };
   }
 
   if (submission.kind === 'barberia') {
@@ -258,20 +294,20 @@ async function applyServerPricing(
     ]);
     if (serviceResult.error) throw serviceResult.error;
     if (staffResult.error) throw staffResult.error;
-    if (!serviceResult.data || !staffResult.data) return false;
+    if (!serviceResult.data || !staffResult.data) return { valid: false, carwashExtras: [] };
 
     const price = Number(serviceResult.data.price);
-    if (!isAmount(price)) return false;
+    if (!isAmount(price)) return { valid: false, carwashExtras: [] };
     submission.record.price = price;
-    return true;
+    return { valid: true, carwashExtras: [] };
   }
 
   const items = submission.record.items;
-  if (!items) return false;
+  if (!items) return { valid: false, carwashExtras: [] };
   const productIds = [...new Set(items.map((item) => item.product_id).filter(
     (id): id is string => typeof id === 'string',
   ))];
-  if (productIds.length !== items.length) return false;
+  if (productIds.length !== items.length) return { valid: false, carwashExtras: [] };
 
   const { data: products, error } = await client
     .from('shop_products')
@@ -279,16 +315,18 @@ async function applyServerPricing(
     .in('id', productIds)
     .eq('in_stock', true);
   if (error) throw error;
-  if (!products || products.length !== productIds.length) return false;
+  if (!products || products.length !== productIds.length) return { valid: false, carwashExtras: [] };
 
   const productsById = new Map(products.map((product) => [product.id, product]));
   const pricedItems: Omit<ShopOrderItemRecord, 'id'>[] = [];
   for (const item of items) {
     const product = item.product_id ? productsById.get(item.product_id) : undefined;
-    if (!product) return false;
+    if (!product) return { valid: false, carwashExtras: [] };
     const unitPrice = Number(product.price);
     const subtotal = unitPrice * item.quantity;
-    if (!isText(product.name, 1, 160) || !isAmount(unitPrice) || !isAmount(subtotal)) return false;
+    if (!isText(product.name, 1, 160) || !isAmount(unitPrice) || !isAmount(subtotal)) {
+      return { valid: false, carwashExtras: [] };
+    }
     pricedItems.push({
       ...item,
       product_name: product.name.trim(),
@@ -299,12 +337,14 @@ async function applyServerPricing(
 
   const subtotal = pricedItems.reduce((sum, item) => sum + item.subtotal, 0);
   const deliveryCost = submission.record.order.delivery_type === 'envio' ? 15000 : 0;
-  if (!isAmount(subtotal) || !isAmount(subtotal + deliveryCost)) return false;
+  if (!isAmount(subtotal) || !isAmount(subtotal + deliveryCost)) {
+    return { valid: false, carwashExtras: [] };
+  }
   submission.record.items = pricedItems;
   submission.record.order.subtotal = subtotal;
   submission.record.order.delivery_cost = deliveryCost;
   submission.record.order.total = subtotal + deliveryCost;
-  return true;
+  return { valid: true, carwashExtras: [] };
 }
 
 function getClientIp(request: Request): string | null {
@@ -469,8 +509,10 @@ export async function POST(request: Request) {
     );
   }
 
+  let pricing: PricingResult;
   try {
-    if (!(await applyServerPricing(adminClient, validated))) {
+    pricing = await applyServerPricing(adminClient, validated);
+    if (!pricing.valid) {
       return NextResponse.json(
         { error: 'Un producto o servicio ya no está disponible. Actualiza la página e inténtalo de nuevo.' },
         { status: 400 },
@@ -511,9 +553,14 @@ export async function POST(request: Request) {
   }
 
   return NextResponse.json(
-    { success: true, data: validated.kind === 'tienda'
-      ? { order: validated.record.order, items: validated.record.items }
-      : validated.record },
+    {
+      success: true,
+      data: validated.kind === 'tienda'
+        ? { order: validated.record.order, items: validated.record.items }
+        : validated.kind === 'carwash'
+          ? { ...validated.record, included_extras: pricing.carwashExtras }
+          : validated.record,
+    },
     { status: 201, headers: { 'Cache-Control': 'no-store' } },
   );
 }

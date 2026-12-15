@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { X, ShoppingBag, Plus, Check, Star, Filter } from 'lucide-react';
 import { STORE_PRODUCTS } from '@/data/mockData';
 import { Product } from '@/types';
+import { formatPrice } from '@/utils/whatsapp';
 
 interface ShopCatalogModalProps {
   isOpen: boolean;
@@ -146,7 +147,7 @@ export const ShopCatalogModal: React.FC<ShopCatalogModalProps> = ({
                       <div>
                         <span className="text-xs text-gray-500 block">Precio</span>
                         <span className="text-base font-extrabold text-white">
-                          ${product.price.toLocaleString('es-AR')}
+                          {formatPrice(product.price)}
                         </span>
                       </div>
 

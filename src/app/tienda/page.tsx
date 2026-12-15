@@ -583,7 +583,7 @@ _Hola! Acabo de registrar el pedido #${orderId} en la web de Telephone Shop y qu
                             }`}
                           >
                             <span className="text-xs font-bold block">Envío Moto / Correo</span>
-                            <span className="text-[10px] text-gray-400">+$3.500</span>
+                            <span className="text-[10px] text-gray-400">+{formatPrice(15000)}</span>
                           </button>
                         </div>
                       </div>

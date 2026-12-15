@@ -1,10 +1,12 @@
 import {
+  CARWASH_EXTRAS,
   BARBER_STAFF,
   STORE_PRODUCTS,
 } from '@/data/mockData';
 import {
   BarberService,
   BarberStaff,
+  CarwashExtra,
   CarwashService,
   Product,
   VehicleType,
@@ -21,6 +23,7 @@ import {
 const KEYS = {
   PRODUCTS: 'pakova_store_products_v2',
   CARWASH_SERVICES: 'pakova_carwash_services_v2',
+  CARWASH_EXTRAS: 'pakova_carwash_extras_v1',
   CARWASH_APPOINTMENTS: 'pakova_carwash_appointments_v2',
   BARBER_SERVICES: 'pakova_barber_services_v2',
   BARBER_STAFF: 'pakova_barber_staff_v2',
@@ -149,6 +152,17 @@ export function deleteCarwashService(id: string): CarwashService[] {
   const current = getStoredCarwashServices();
   const updated = current.filter((s) => s.id !== id);
   writeStorage(KEYS.CARWASH_SERVICES, updated);
+  return updated;
+}
+
+export function getStoredCarwashExtras(): CarwashExtra[] {
+  return readStorage<CarwashExtra[]>(KEYS.CARWASH_EXTRAS, CARWASH_EXTRAS);
+}
+
+export function saveStoredCarwashExtra(extra: CarwashExtra): CarwashExtra[] {
+  const current = getStoredCarwashExtras();
+  const updated = current.map((item) => item.id === extra.id ? extra : item);
+  writeStorage(KEYS.CARWASH_EXTRAS, updated);
   return updated;
 }
 
@@ -478,6 +492,7 @@ export function resetAllDataToDefault(): void {
   if (typeof window === 'undefined') return;
   localStorage.setItem(KEYS.PRODUCTS, JSON.stringify(STORE_PRODUCTS));
   localStorage.setItem(KEYS.CARWASH_SERVICES, JSON.stringify([]));
+  localStorage.setItem(KEYS.CARWASH_EXTRAS, JSON.stringify(CARWASH_EXTRAS));
   localStorage.setItem(KEYS.CARWASH_APPOINTMENTS, JSON.stringify([]));
   localStorage.setItem(KEYS.BARBER_SERVICES, JSON.stringify([]));
   localStorage.setItem(KEYS.BARBER_STAFF, JSON.stringify(BARBER_STAFF));

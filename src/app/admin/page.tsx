@@ -46,6 +46,8 @@ import {
   getStoredCarwashServices,
   saveCarwashService,
   deleteCarwashService,
+  getStoredCarwashExtras,
+  saveStoredCarwashExtra,
   getStoredCarwashAppointments,
   getStoredBarberServices,
   saveBarberService,
@@ -80,6 +82,8 @@ import {
   updateShopOrderStatus,
   deleteShopOrder,
   getActiveCarwashServices,
+  getCarwashExtras,
+  saveCarwashExtraToSupabase,
   saveCarwashServiceToSupabase,
   deactivateCarwashServiceInSupabase,
   getActiveBarberServices,
@@ -92,7 +96,7 @@ import {
   saveShopProductToSupabase,
   deleteShopProductFromSupabase,
 } from '@/lib/supabase';
-import { Product, CarwashService, BarberService, BarberStaff } from '@/types';
+import { Product, CarwashExtra, CarwashService, BarberService, BarberStaff } from '@/types';
 import { formatPrice } from '@/utils/whatsapp';
 
 export default function AdminDashboardPage() {
@@ -104,7 +108,7 @@ export default function AdminDashboardPage() {
   const [activeSection, setActiveSection] = useState<
     'resumen' | 'carwash' | 'tienda' | 'barber' | 'clientes' | 'ajustes'
   >('resumen');
-  const [subTabCarwash, setSubTabCarwash] = useState<'turnos' | 'servicios'>('turnos');
+  const [subTabCarwash, setSubTabCarwash] = useState<'turnos' | 'servicios' | 'extras'>('turnos');
   const [subTabTienda, setSubTabTienda] = useState<'pedidos' | 'productos'>('pedidos');
   const [subTabBarber, setSubTabBarber] = useState<'turnos' | 'barberos' | 'servicios'>('turnos');
 
@@ -138,6 +142,8 @@ export default function AdminDashboardPage() {
   // State data
   const [products, setProducts] = useState<Product[]>([]);
   const [cwServices, setCwServices] = useState<CarwashService[]>([]);
+  const [cwExtras, setCwExtras] = useState<CarwashExtra[]>([]);
+  const [savingExtraId, setSavingExtraId] = useState<CarwashExtra['id'] | null>(null);
   const [cwAppointments, setCwAppointments] = useState<CarwashAppointmentRecord[]>([]);
   const [barberServices, setBarberServices] = useState<BarberService[]>([]);
   const [barberStaff, setBarberStaff] = useState<BarberStaff[]>([]);
@@ -154,12 +160,14 @@ export default function AdminDashboardPage() {
     if (isSupabaseConfigured) {
       setProducts([]);
       setCwServices([]);
+      setCwExtras([]);
       setBarberServices([]);
       setCwAppointments([]);
       setBarberAppointments([]);
       setShopOrders([]);
       void Promise.all([
         getActiveCarwashServices(),
+        getCarwashExtras(),
         getActiveBarberServices(),
         getCarwashAppointments(),
         getBarberAppointments(),
@@ -167,8 +175,9 @@ export default function AdminDashboardPage() {
         getActiveBarberStaff(),
         getShopProducts(),
       ])
-        .then(([carwashServices, barberServices, carwashAppointments, barberAppointments, shopOrders, staff, shopProducts]) => {
+        .then(([carwashServices, carwashExtras, barberServices, carwashAppointments, barberAppointments, shopOrders, staff, shopProducts]) => {
           setCwServices(carwashServices);
+          setCwExtras(carwashExtras);
           setBarberServices(barberServices);
           setCwAppointments(carwashAppointments);
           setBarberAppointments(barberAppointments);
@@ -185,6 +194,7 @@ export default function AdminDashboardPage() {
       setCwAppointments(getStoredCarwashAppointments());
       setBarberStaff(getStoredBarberStaff());
       setCwServices(getStoredCarwashServices());
+      setCwExtras(getStoredCarwashExtras());
       setBarberServices(getStoredBarberServices());
       setBarberAppointments(getStoredBarberAppointments());
       setShopOrders(getStoredShopOrders());
@@ -790,6 +800,16 @@ export default function AdminDashboardPage() {
                     >
                       Servicios & Tarifas ({cwServices.length})
                     </button>
+                    <button
+                      onClick={() => setSubTabCarwash('extras')}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold uppercase transition-all ${
+                        subTabCarwash === 'extras'
+                          ? 'bg-[#20BFFF] text-[#08090B]'
+                          : 'text-gray-400 hover:text-white'
+                      }`}
+                    >
+                      Adicionales ({cwExtras.length})
+                    </button>
                   </div>
 
                   {subTabCarwash === 'turnos' ? (
@@ -800,7 +820,7 @@ export default function AdminDashboardPage() {
                       <Plus className="icon-sm" />
                       <span>Nuevo Turno Manual</span>
                     </button>
-                  ) : (
+                  ) : subTabCarwash === 'servicios' ? (
                     <button
                       onClick={() => {
                         setEditingCwService(null);
@@ -811,6 +831,10 @@ export default function AdminDashboardPage() {
                       <Plus className="icon-sm" />
                       <span>Agregar Servicio</span>
                     </button>
+                  ) : (
+                    <span className="text-xs text-gray-500">
+                      Configura el nombre, precio y disponibilidad de los adicionales.
+                    </span>
                   )}
                 </div>
               </div>
@@ -868,7 +892,9 @@ export default function AdminDashboardPage() {
                                 #{apt.id}
                               </span>
                               <span className="text-xs text-gray-300 font-semibold">
-                                {apt.appointment_date} · {apt.appointment_time} hs
+                                {apt.appointment_date} · {apt.appointment_time === 'A coordinar'
+                                  ? 'Horario a coordinar'
+                                  : `${apt.appointment_time} hs`}
                               </span>
                               <span className="text-gray-500 text-xs">|</span>
                               <span className="text-xs font-bold uppercase text-white">
@@ -888,8 +914,12 @@ export default function AdminDashboardPage() {
                               <div>
                                 <span className="text-gray-500">Adicionales: </span>
                                 <span className="text-gray-300">
-                                  {apt.include_engine ? '• Motor a Vapor ' : ''}
-                                  {apt.include_scent ? '• Aromatizante' : ''}
+                                  {apt.include_engine
+                                    ? `• ${cwExtras.find((extra) => extra.id === 'engine')?.name || 'Motor a Vapor'} `
+                                    : ''}
+                                  {apt.include_scent
+                                    ? `• ${cwExtras.find((extra) => extra.id === 'scent')?.name || 'Aromatizante'}`
+                                    : ''}
                                   {!apt.include_engine && !apt.include_scent ? 'Sin extras' : ''}
                                 </span>
                               </div>
@@ -1066,6 +1096,116 @@ export default function AdminDashboardPage() {
                       </div>
                     </div>
                   ))}
+                </div>
+              )}
+
+              {/* SUBTAB: ADICIONALES CAR WASH */}
+              {subTabCarwash === 'extras' && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {cwExtras.map((extra) => (
+                    <form
+                      key={extra.id}
+                      onSubmit={async (event) => {
+                        event.preventDefault();
+                        setSavingExtraId(extra.id);
+                        try {
+                          if (isSupabaseConfigured) {
+                            await saveCarwashExtraToSupabase(extra);
+                            setCwExtras(await getCarwashExtras());
+                          } else {
+                            setCwExtras(saveStoredCarwashExtra(extra));
+                          }
+                          showToast(`Adicional "${extra.name}" guardado`);
+                        } catch (error) {
+                          console.error('Error al guardar adicional de Car Wash:', error);
+                          showToast('No se pudo guardar el adicional de Car Wash.', 'error');
+                        } finally {
+                          setSavingExtraId(null);
+                        }
+                      }}
+                      className="md:col-span-2 rounded-2xl bg-[#111318] border border-[#20BFFF]/20 p-5 space-y-3"
+                    >
+                      <div className="flex items-center justify-between gap-3">
+                        <div>
+                          <h3 className="text-sm font-bold text-white">Adicional de Car Wash</h3>
+                          <p className="text-[11px] text-gray-500">Identificador: {extra.id}</p>
+                        </div>
+                        <label className="flex items-center gap-2 text-xs text-gray-300">
+                          <input
+                            type="checkbox"
+                            checked={extra.isActive}
+                            onChange={(event) => setCwExtras((current) =>
+                              current.map((item) => item.id === extra.id
+                                ? { ...item, isActive: event.target.checked }
+                                : item)
+                            )}
+                            className="h-4 w-4 accent-[#20BFFF]"
+                          />
+                          Disponible
+                        </label>
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <div>
+                          <label className="text-[11px] text-gray-400 block mb-1">Nombre</label>
+                          <input
+                            required
+                            maxLength={120}
+                            value={extra.name}
+                            onChange={(event) => setCwExtras((current) =>
+                              current.map((item) => item.id === extra.id
+                                ? { ...item, name: event.target.value }
+                                : item)
+                            )}
+                            className="w-full px-3 py-2 rounded-xl bg-black border border-white/10 text-white text-xs focus:outline-none focus:border-[#20BFFF]"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[11px] text-gray-400 block mb-1">Precio (Gs.)</label>
+                          <input
+                            required
+                            type="number"
+                            min={0}
+                            step={1}
+                            value={extra.price}
+                            onChange={(event) => setCwExtras((current) =>
+                              current.map((item) => item.id === extra.id
+                                ? { ...item, price: Number(event.target.value) }
+                                : item)
+                            )}
+                            className="w-full px-3 py-2 rounded-xl bg-black border border-white/10 text-white text-xs font-mono focus:outline-none focus:border-[#20BFFF]"
+                          />
+                        </div>
+                        <div className="md:col-span-2">
+                          <label className="text-[11px] text-gray-400 block mb-1">Descripción</label>
+                          <textarea
+                            rows={2}
+                            maxLength={500}
+                            value={extra.description}
+                            onChange={(event) => setCwExtras((current) =>
+                              current.map((item) => item.id === extra.id
+                                ? { ...item, description: event.target.value }
+                                : item)
+                            )}
+                            className="w-full px-3 py-2 rounded-xl bg-black border border-white/10 text-white text-xs focus:outline-none focus:border-[#20BFFF]"
+                          />
+                        </div>
+                      </div>
+                      <div className="flex justify-end">
+                        <button
+                          type="submit"
+                          disabled={savingExtraId === extra.id}
+                          className="px-4 py-2 rounded-xl bg-[#20BFFF] text-[#08090B] text-xs font-bold disabled:opacity-50"
+                        >
+                          {savingExtraId === extra.id ? 'Guardando...' : 'Guardar adicional'}
+                        </button>
+                      </div>
+                    </form>
+                  ))}
+                  {cwExtras.length === 0 && (
+                    <div className="md:col-span-2 rounded-2xl border border-white/[0.08] bg-[#111318] p-8 text-center text-xs text-gray-400">
+                      No se pudieron cargar los adicionales. Verifica la migración de Supabase.
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -2233,7 +2373,7 @@ export default function AdminDashboardPage() {
                   />
                 </div>
                 <div>
-                  <label className="text-gray-400 uppercase font-semibold block mb-1">Total ($)</label>
+                  <label className="text-gray-400 uppercase font-semibold block mb-1">Total (Gs.)</label>
                   <input
                     name="price"
                     type="number"
@@ -2244,15 +2384,17 @@ export default function AdminDashboardPage() {
                 </div>
               </div>
 
-              <div className="flex items-center gap-6 pt-1">
-                <label className="flex items-center gap-2 cursor-pointer text-gray-300">
-                  <input type="checkbox" name="engine" className="rounded text-[#20BFFF]" />
-                  <span>Incluir Motor a Vapor</span>
-                </label>
-                <label className="flex items-center gap-2 cursor-pointer text-gray-300">
-                  <input type="checkbox" name="scent" className="rounded text-[#20BFFF]" />
-                  <span>Incluir Aromatizante</span>
-                </label>
+              <div className="flex flex-wrap items-center gap-6 pt-1">
+                {cwExtras.filter((extra) => extra.isActive).map((extra) => (
+                  <label key={extra.id} className="flex items-center gap-2 cursor-pointer text-gray-300">
+                    <input
+                      type="checkbox"
+                      name={extra.id === 'engine' ? 'engine' : 'scent'}
+                      className="rounded text-[#20BFFF]"
+                    />
+                    <span>Incluir {extra.name}</span>
+                  </label>
+                ))}
               </div>
 
               <div className="pt-4 border-t border-white/10 flex items-center justify-end gap-3">
@@ -2344,7 +2486,7 @@ export default function AdminDashboardPage() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-gray-400 uppercase font-semibold block mb-1">Precio Base ($)</label>
+                  <label className="text-gray-400 uppercase font-semibold block mb-1">Precio Base (Gs.)</label>
                   <input
                     type="number"
                     name="price"
@@ -2503,7 +2645,7 @@ export default function AdminDashboardPage() {
                   />
                 </div>
                 <div>
-                  <label className="text-gray-400 uppercase font-semibold block mb-1">Total ($)</label>
+                  <label className="text-gray-400 uppercase font-semibold block mb-1">Total (Gs.)</label>
                   <input
                     name="price"
                     type="number"
@@ -2713,7 +2855,7 @@ export default function AdminDashboardPage() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-gray-400 uppercase font-semibold block mb-1">Precio ($)</label>
+                  <label className="text-gray-400 uppercase font-semibold block mb-1">Precio (Gs.)</label>
                   <input
                     type="number"
                     name="price"

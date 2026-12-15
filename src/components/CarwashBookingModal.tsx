@@ -1,10 +1,10 @@
 ﻿'use client';
 
 import React, { useState } from 'react';
-import { X, Car, Calendar as CalendarIcon, Clock, ShieldCheck, CheckCircle2, ChevronRight, Phone, Sparkles, Droplets } from 'lucide-react';
+import { X, Car, ShieldCheck, CheckCircle2, ChevronRight, Phone, Sparkles, Droplets } from 'lucide-react';
 import { CARWASH_SERVICES, VEHICLE_TYPES } from '@/data/mockData';
 import { CarwashService, VehicleType, BookingAppointment } from '@/types';
-import { createWhatsAppUrl } from '@/utils/whatsapp';
+import { createWhatsAppUrl, formatPrice } from '@/utils/whatsapp';
 import { getStoredCarwashServices } from '@/lib/adminStore';
 import { getActiveCarwashServices, isSupabaseConfigured } from '@/lib/supabase';
 
@@ -26,7 +26,6 @@ export const CarwashBookingModal: React.FC<CarwashBookingModalProps> = ({
   const [selectedVehicle, setSelectedVehicle] = useState<VehicleType>(VEHICLE_TYPES[0]);
   const [selectedService, setSelectedService] = useState<CarwashService>(CARWASH_SERVICES[0]);
   const [selectedDate, setSelectedDate] = useState<string>('Hoy, ' + new Date().toLocaleDateString('es-AR', { weekday: 'short', day: 'numeric', month: 'short' }));
-  const [selectedTime, setSelectedTime] = useState<string>('14:30');
   const [clientName, setClientName] = useState<string>('');
   const [clientPhone, setClientPhone] = useState<string>('');
   const [vehicleModel, setVehicleModel] = useState<string>('');
@@ -69,8 +68,6 @@ export const CarwashBookingModal: React.FC<CarwashBookingModalProps> = ({
     { label: 'Sábado', value: 'Sábado, 31 Oct' },
   ];
 
-  const times = ['09:00', '10:30', '12:00', '14:30', '16:00', '17:30', '19:00'];
-
   const calculatedPrice = Math.round(selectedService.basePrice * selectedVehicle.surchargeMultiplier);
 
   const handleConfirm = (e: React.FormEvent) => {
@@ -89,7 +86,7 @@ export const CarwashBookingModal: React.FC<CarwashBookingModalProps> = ({
       clientName,
       clientPhone,
       date: selectedDate,
-      time: selectedTime,
+      time: 'A coordinar',
       price: calculatedPrice,
       status: 'confirmado',
     };
@@ -158,19 +155,19 @@ export const CarwashBookingModal: React.FC<CarwashBookingModalProps> = ({
                   </div>
                 )}
                 <div className="flex justify-between py-1 border-b border-white/5">
-                  <span className="text-gray-400">Fecha y Hora:</span>
-                  <span className="font-semibold text-cyan-300">{confirmedBooking.date} - {confirmedBooking.time} hs</span>
+                  <span className="text-gray-400">Fecha:</span>
+                  <span className="font-semibold text-cyan-300">{confirmedBooking.date} · Horario a coordinar</span>
                 </div>
                 <div className="flex justify-between py-1">
                   <span className="text-gray-400">Total a abonar:</span>
-                  <span className="font-bold text-white text-sm">${confirmedBooking.price.toLocaleString('es-AR')}</span>
+                  <span className="font-bold text-white text-sm">{formatPrice(confirmedBooking.price)}</span>
                 </div>
               </div>
 
               <div className="flex flex-col sm:flex-row gap-3 w-full max-w-md">
                 <a
                   href={createWhatsAppUrl(
-                    `Hola Pakova Car Wash! Tengo la reserva ${confirmedBooking.id} para ${confirmedBooking.serviceName} el ${confirmedBooking.date} a las ${confirmedBooking.time} hs.`
+                    `Hola Pakova Car Wash! Tengo la reserva ${confirmedBooking.id} para ${confirmedBooking.serviceName} el ${confirmedBooking.date}. Quisiera coordinar el horario.`
                   )}
                   target="_blank"
                   rel="noreferrer"
@@ -306,7 +303,7 @@ export const CarwashBookingModal: React.FC<CarwashBookingModalProps> = ({
                           </div>
                           <div className="text-right shrink-0">
                             <span className="text-lg font-extrabold text-cyan-400">
-                              ${price.toLocaleString('es-AR')}
+                              {formatPrice(price)}
                             </span>
                             <span className="block text-[10px] text-gray-500">Precio final p/ {selectedVehicle.name}</span>
                           </div>
@@ -325,13 +322,13 @@ export const CarwashBookingModal: React.FC<CarwashBookingModalProps> = ({
                       onClick={() => setStep(3)}
                       className="px-6 py-2.5 rounded-xl bg-cyan-400 text-black font-bold text-xs uppercase tracking-wider hover:bg-cyan-300 transition-all shadow-md shadow-cyan-500/20"
                     >
-                      Continuar a Fecha y Hora
+                      Continuar al Día del Lavado
                     </button>
                   </div>
                 </div>
               )}
 
-              {/* Step 3: Date & Time */}
+              {/* Step 3: Date */}
               {step === 3 && (
                 <div className="space-y-4">
                   <div>
@@ -349,26 +346,6 @@ export const CarwashBookingModal: React.FC<CarwashBookingModalProps> = ({
                           }`}
                         >
                           {d.value}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div>
-                    <h4 className="text-sm font-semibold text-gray-200 mb-2.5">2. Selecciona la Bahía / Horario:</h4>
-                    <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
-                      {times.map((t) => (
-                        <button
-                          key={t}
-                          type="button"
-                          onClick={() => setSelectedTime(t)}
-                          className={`py-2 px-3 rounded-xl text-xs font-semibold border transition-all text-center ${
-                            selectedTime === t
-                              ? 'bg-cyan-500 text-black border-cyan-400 font-bold shadow-md shadow-cyan-500/30'
-                              : 'bg-white/[0.02] border-white/10 text-gray-300 hover:border-white/30'
-                          }`}
-                        >
-                          {t} hs
                         </button>
                       ))}
                     </div>
@@ -395,7 +372,7 @@ export const CarwashBookingModal: React.FC<CarwashBookingModalProps> = ({
               {step === 4 && (
                 <form onSubmit={handleConfirm} className="space-y-4">
                   <div className="p-3.5 rounded-2xl bg-cyan-500/10 border border-cyan-500/30 text-xs text-cyan-200">
-                    Resumen: <strong>{selectedService.name}</strong> para <strong>{selectedVehicle.name}</strong> el <strong>{selectedDate} a las {selectedTime} hs</strong> (${calculatedPrice.toLocaleString('es-AR')})
+                    Resumen: <strong>{selectedService.name}</strong> para <strong>{selectedVehicle.name}</strong> el <strong>{selectedDate} · horario a coordinar</strong> ({formatPrice(calculatedPrice)})
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

@@ -32,6 +32,14 @@ export interface CarwashService {
   features: string[];
 }
 
+export interface CarwashExtra {
+  id: 'engine' | 'scent';
+  name: string;
+  description: string;
+  price: number;
+  isActive: boolean;
+}
+
 export interface Product {
   id: string;
   name: string;

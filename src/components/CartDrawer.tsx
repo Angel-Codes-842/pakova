@@ -3,7 +3,9 @@
 import React, { useState } from 'react';
 import { X, Trash2, ShoppingBag, Plus, Minus, ArrowRight, CheckCircle2, Phone } from 'lucide-react';
 import { CartItem } from '@/types';
-import { createWhatsAppUrl } from '@/utils/whatsapp';
+import { createWhatsAppUrl, formatPrice } from '@/utils/whatsapp';
+
+const DELIVERY_COST = 15000;
 
 interface CartDrawerProps {
   isOpen: boolean;
@@ -29,7 +31,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   if (!isOpen) return null;
 
   const subtotal = items.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
-  const deliveryCost = deliveryType === 'envio' ? 3500 : 0;
+  const deliveryCost = deliveryType === 'envio' ? DELIVERY_COST : 0;
   const total = subtotal + deliveryCost;
 
   const handleCheckout = (e: React.FormEvent) => {
@@ -89,14 +91,14 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   </div>
                   <div className="flex justify-between pt-2 border-t border-white/5">
                     <span className="text-gray-400">Total:</span>
-                    <span className="text-base font-extrabold text-white">${total.toLocaleString('es-AR')}</span>
+                    <span className="text-base font-extrabold text-white">{formatPrice(total)}</span>
                   </div>
                 </div>
 
                 <div className="space-y-3">
                   <a
                     href={createWhatsAppUrl(
-                      `Hola Telephone Shop! Hice un pedido de ${items.length} productos por Gs. ${total} a nombre de ${clientName}.`
+                      `Hola Telephone Shop! Hice un pedido de ${items.length} productos por ${formatPrice(total)} a nombre de ${clientName}.`
                     )}
                     target="_blank"
                     rel="noreferrer"
@@ -146,7 +148,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                           {item.product.name}
                         </h5>
                         <span className="text-[11px] text-gray-400">
-                          ${item.product.price.toLocaleString('es-AR')} c/u
+                          {formatPrice(item.product.price)} c/u
                         </span>
 
                         <div className="flex items-center gap-2 mt-2">
@@ -168,7 +170,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
                       <div className="text-right">
                         <span className="font-bold text-xs text-white block">
-                          ${(item.product.price * item.quantity).toLocaleString('es-AR')}
+                          {formatPrice(item.product.price)}
                         </span>
                         <button
                           onClick={() => onUpdateQuantity(item.product.id, 0)}
@@ -209,7 +211,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                       }`}
                     >
                       <div className="font-bold">Envío Moto / Correo</div>
-                      <div className="text-[10px] text-gray-400 mt-0.5">+$3.500</div>
+                      <div className="text-[10px] text-gray-400 mt-0.5">+{formatPrice(DELIVERY_COST)}</div>
                     </button>
                   </div>
 
@@ -254,17 +256,17 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   <div className="pt-3 border-t border-white/10 space-y-1.5 text-xs">
                     <div className="flex justify-between text-gray-400">
                       <span>Subtotal</span>
-                      <span>${subtotal.toLocaleString('es-AR')}</span>
+                      <span>{formatPrice(subtotal)}</span>
                     </div>
                     {deliveryType === 'envio' && (
                       <div className="flex justify-between text-gray-400">
                         <span>Costo de Envío</span>
-                        <span>${deliveryCost.toLocaleString('es-AR')}</span>
+                        <span>{formatPrice(deliveryCost)}</span>
                       </div>
                     )}
                     <div className="flex justify-between text-base font-extrabold text-white pt-2 border-t border-white/5">
                       <span>Total</span>
-                      <span className="text-rose-400">${total.toLocaleString('es-AR')}</span>
+                      <span className="text-rose-400">{formatPrice(total)}</span>
                     </div>
                   </div>
 

@@ -1,4 +1,4 @@
-import { BarberService, BarberStaff, CarwashService, Product, VehicleType } from '@/types';
+import { BarberService, BarberStaff, CarwashExtra, CarwashService, Product, VehicleType } from '@/types';
 
 export const BARBER_SERVICES: BarberService[] = [
   {
@@ -99,6 +99,23 @@ export const CARWASH_SERVICES: CarwashService[] = [
     basePrice: 85000,
     durationMinutes: 60,
     features: ['Vapor seco a alta presión', 'Desengrasado sin solventes agresivos', 'Protección dieléctrica de circuitos', 'Acondicionador satinado de mangueras y plásticos'],
+  },
+];
+
+export const CARWASH_EXTRAS: CarwashExtra[] = [
+  {
+    id: 'engine',
+    name: 'Lavado de Motor a Vapor',
+    description: 'Limpieza de motor mediante vapor.',
+    price: 35000,
+    isActive: true,
+  },
+  {
+    id: 'scent',
+    name: 'Aromatizante Luxury Black Ice',
+    description: 'Aromatizante para el interior del vehículo.',
+    price: 15000,
+    isActive: true,
   },
 ];
 
