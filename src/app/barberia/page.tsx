@@ -9,7 +9,7 @@ import {
   ArrowRight,
 } from 'lucide-react';
 import { BARBER_STAFF } from '@/data/mockData';
-import { BarberService, BarberStaff } from '@/types';
+import { BarberService, BarberStaff, BookedServiceDetail } from '@/types';
 import { createWhatsAppUrl, formatPrice } from '@/utils/whatsapp';
 import {
   getStoredBarberServices,
@@ -24,15 +24,18 @@ import {
 } from '@/lib/supabase';
 import { submitPublicForm } from '@/lib/publicSubmissions';
 import { TurnstileField } from '@/components/TurnstileField';
+import { getBarberTimeSlots } from '@/utils/booking';
 
 export default function BarberiaPage() {
   const [services, setServices] = useState<BarberService[]>([]);
   const [isServicesLoading, setIsServicesLoading] = useState(true);
   const [servicesError, setServicesError] = useState(false);
   const [staffList, setStaffList] = useState<BarberStaff[]>(BARBER_STAFF);
-  const [selectedService, setSelectedService] = useState<BarberService | null>(null);
+  const [selectedServices, setSelectedServices] = useState<BarberService[]>([]);
   const [barber, setBarber] = useState<BarberStaff>(BARBER_STAFF[0]);
-  const activeService = selectedService ?? services[0] ?? null;
+  const activeService = selectedServices[0] ?? null;
+  const selectedServicePrice = selectedServices.reduce((total, service) => total + service.price, 0);
+  const selectedServiceDuration = selectedServices.reduce((total, service) => total + service.durationMinutes, 0);
   const [allowStaffSelection, setAllowStaffSelection] = useState(false);
   const canChooseBarber = allowStaffSelection && staffList.length > 1;
 
@@ -45,9 +48,12 @@ export default function BarberiaPage() {
           : getStoredBarberServices();
         if (!active) return;
         setServices(loadedServices);
-        setSelectedService((current) =>
-          loadedServices.find((service) => service.id === current?.id) ?? loadedServices[0] ?? null
-        );
+        setSelectedServices((current) => {
+          const retained = current
+            .map((selected) => loadedServices.find((service) => service.id === selected.id))
+            .filter((service): service is BarberService => service !== undefined);
+          return retained.length > 0 ? retained : loadedServices.slice(0, 1);
+        });
         setServicesError(false);
       } catch (error) {
         console.error('Error al cargar los servicios de barbería:', error);
@@ -107,7 +113,7 @@ export default function BarberiaPage() {
     { label: 'Sábado', value: 'Sábado, 31 Oct' },
   ];
 
-  const times = ['10:00', '11:00', '12:00', '14:00', '15:00', '16:00', '17:15', '18:30', '19:45'];
+  const times = getBarberTimeSlots();
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [confirmedId, setConfirmedId] = useState<string | null>(null);
@@ -122,7 +128,7 @@ export default function BarberiaPage() {
       window.open(confirmedWhatsAppUrl, '_blank', 'noopener,noreferrer');
       return;
     }
-    if (!activeService) return;
+    if (selectedServices.length === 0) return;
     if (!clientName.trim() || !clientPhone.trim()) {
       alert('Por favor ingresa tu Nombre y Teléfono antes de confirmar por WhatsApp.');
       return;
@@ -136,30 +142,47 @@ export default function BarberiaPage() {
     const appointmentId = `PAK-B-${Math.floor(1000 + Math.random() * 9000)}`;
     const today = new Date().toISOString().split('T')[0];
 
-    let confirmedPrice = activeService.price;
+    let confirmedPrice = selectedServicePrice;
+    let confirmedServices: BookedServiceDetail[] = selectedServices.map((service) => ({
+      serviceId: service.id,
+      name: service.name,
+      price: service.price,
+      durationMinutes: service.durationMinutes,
+    }));
     try {
       const appointment = {
         id: appointmentId,
         client_name: clientName.trim(),
         client_phone: clientPhone.trim(),
         service_id: activeService.id,
+        service_ids: selectedServices.map((service) => service.id),
+        service_details: confirmedServices,
         staff_id: barber.id,
         appointment_date: today,
         appointment_time: selectedTime,
-        price: activeService.price,
+        price: selectedServicePrice,
         status: 'pendiente' as const,
         notes: `${selectedDate} | Barbero: ${barber.name} | ${styleNotes.trim() || 'Sin notas'}`,
       };
       if (isSupabaseConfigured) {
-        const saved = await submitPublicForm<{ price: number }>(
+        const saved = await submitPublicForm<{
+          price: number;
+          included_services: BookedServiceDetail[];
+        }>(
           'barberia',
           appointment,
           turnstileToken,
         );
-        if (!saved || typeof saved.price !== 'number') {
-          throw new Error('El servidor no devolvió el precio confirmado.');
+        if (
+          !saved ||
+          typeof saved.price !== 'number' ||
+          !Array.isArray(saved.included_services) ||
+          saved.included_services.length !== selectedServices.length
+        ) {
+          throw new Error('El servidor no devolvió los servicios y el precio confirmados.');
         }
         confirmedPrice = saved.price;
+        confirmedServices = saved.included_services;
       } else if (process.env.NODE_ENV === 'production') {
         throw new Error('Las reservas no están disponibles porque falta configurar Supabase.');
       } else {
@@ -174,7 +197,8 @@ export default function BarberiaPage() {
 -----------------------------------------
 • *Cliente:* ${clientName.trim()}
 • *Teléfono:* ${clientPhone.trim()}
-• *Servicio:* ${activeService.name} (${activeService.durationMinutes} min)
+• *Servicios:*
+${confirmedServices.map((service) => `  - ${service.name} (${service.durationMinutes} min)`).join('\n')}
 • *Barbero:* ${barber.name}
 
 • *Fecha:* ${selectedDate}
@@ -294,18 +318,28 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Barber 
                   1
                 </span>
                 <h2 className="text-sm sm:text-base font-bold text-white uppercase tracking-wider">
-                  Elegí tu Servicio
+                  Elegí tus Servicios
                 </h2>
               </div>
+              <p className="text-xs text-gray-400 mb-4">
+                Podés combinar hasta 10 servicios en un mismo turno.
+              </p>
 
               <div className="space-y-3">
                 {services.map((srv) => {
-                  const isSelected = activeService?.id === srv.id;
+                  const isSelected = selectedServices.some((service) => service.id === srv.id);
                   return (
-                    <div
+                    <button
                       key={srv.id}
-                      onClick={() => setSelectedService(srv)}
-                      className={`p-4 sm:p-5 rounded-xl border transition-all cursor-pointer ${
+                      type="button"
+                      disabled={!isSelected && selectedServices.length >= 10}
+                      onClick={() => setSelectedServices((current) =>
+                        isSelected
+                          ? current.filter((service) => service.id !== srv.id)
+                          : [...current, srv]
+                      )}
+                      aria-pressed={isSelected}
+                      className={`w-full text-left p-4 sm:p-5 rounded-xl border transition-all ${
                         isSelected
                           ? 'bg-[#282110] border-[#F5C542] shadow-md'
                           : 'bg-[#08090B]/60 border-white/[0.06] hover:border-white/20'
@@ -325,10 +359,15 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Barber 
                       <p className="text-xs text-gray-400 leading-relaxed">
                         {srv.description}
                       </p>
-                    </div>
+                    </button>
                   );
                 })}
               </div>
+              {selectedServices.length === 0 && (
+                <p role="status" className="text-xs text-amber-300 mt-3">
+                  Seleccioná al menos un servicio para continuar.
+                </p>
+              )}
             </section>
 
             {canChooseBarber && (
@@ -484,9 +523,9 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Barber 
 
               <div className="space-y-3 text-xs mb-6">
                 <div className="flex justify-between py-1 border-b border-white/[0.05]">
-                  <span className="text-gray-400">Servicio:</span>
+                  <span className="text-gray-400">Servicios:</span>
                   <span className="font-semibold text-white text-right">
-                    {activeService?.name}
+                    {selectedServices.map((service) => service.name).join(', ') || 'Sin seleccionar'}
                   </span>
                 </div>
 
@@ -506,13 +545,13 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Barber 
 
                 <div className="flex justify-between py-1 border-b border-white/[0.05]">
                   <span className="text-gray-400">Duración estimada:</span>
-                  <span className="text-gray-300 text-right">{activeService?.durationMinutes} minutos</span>
+                  <span className="text-gray-300 text-right">{selectedServiceDuration} minutos</span>
                 </div>
 
                 <div className="flex justify-between items-baseline pt-3">
                   <span className="text-sm font-bold text-gray-300">Total a Pagar en Local:</span>
                   <span className="text-xl font-extrabold text-[#F5C542]">
-                    {formatPrice(activeService?.price ?? 0)}
+                    {formatPrice(selectedServicePrice)}
                   </span>
                 </div>
               </div>
@@ -544,7 +583,11 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Barber 
               <button
                 type="button"
                 onClick={handleBookingSubmit}
-                disabled={isSubmitting || (isSupabaseConfigured && !turnstileToken && !confirmedWhatsAppUrl)}
+                disabled={
+                  isSubmitting ||
+                  (selectedServices.length === 0 && !confirmedWhatsAppUrl) ||
+                  (isSupabaseConfigured && !turnstileToken && !confirmedWhatsAppUrl)
+                }
                 className="w-full py-4 px-6 rounded-xl bg-[#F5C542] hover:bg-[#e0b236] disabled:opacity-50 text-[#08090B] font-extrabold text-xs uppercase tracking-wider flex items-center justify-center gap-2.5 transition-all shadow-xl active:scale-95 cursor-pointer"
               >
                 <Phone className="icon-sm stroke-[2.2]" />

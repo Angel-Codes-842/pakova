@@ -8,7 +8,8 @@ import type {
   ShopOrderItemRecord,
   ShopOrderRecord,
 } from '@/lib/supabase';
-import type { CarwashExtra } from '@/types';
+import type { BookedServiceDetail, CarwashExtra } from '@/types';
+import { getBarberTimeSlots } from '@/utils/booking';
 
 export const runtime = 'nodejs';
 
@@ -47,6 +48,21 @@ function isQuantity(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 99;
 }
 
+function getServiceIds(value: unknown, primaryServiceId: unknown): string[] | null {
+  const ids = value === undefined ? [primaryServiceId] : value;
+  if (
+    !Array.isArray(ids) ||
+    ids.length < 1 ||
+    ids.length > 10 ||
+    !ids.every((id) => isText(id, 1, 80)) ||
+    new Set(ids).size !== ids.length ||
+    ids[0] !== primaryServiceId
+  ) {
+    return null;
+  }
+  return ids;
+}
+
 function isDate(value: unknown): value is string {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(`${value}T00:00:00.000Z`);
@@ -58,6 +74,7 @@ function isTime(value: unknown): value is string {
 }
 
 function validateCarwash(data: unknown): CarwashAppointmentRecord | null {
+  const serviceIds = isRecord(data) ? getServiceIds(data.service_ids, data.service_id) : null;
   if (
     !isRecord(data) ||
     !isText(data.id, 8, 24) ||
@@ -69,6 +86,7 @@ function validateCarwash(data: unknown): CarwashAppointmentRecord | null {
     !isText(data.vehicle_model, 1, 120) ||
     !isText(data.vehicle_plate, 1, 24) ||
     !isText(data.service_id, 1, 80) ||
+    !serviceIds ||
     typeof data.include_engine !== 'boolean' ||
     typeof data.include_scent !== 'boolean' ||
     !isDate(data.appointment_date) ||
@@ -86,6 +104,7 @@ function validateCarwash(data: unknown): CarwashAppointmentRecord | null {
     vehicle_model: data.vehicle_model.trim(),
     vehicle_plate: data.vehicle_plate.trim(),
     service_id: data.service_id,
+    service_ids: serviceIds,
     include_engine: data.include_engine,
     include_scent: data.include_scent,
     appointment_date: data.appointment_date,
@@ -97,6 +116,7 @@ function validateCarwash(data: unknown): CarwashAppointmentRecord | null {
 }
 
 function validateBarberia(data: unknown): BarberAppointmentRecord | null {
+  const serviceIds = isRecord(data) ? getServiceIds(data.service_ids, data.service_id) : null;
   if (
     !isRecord(data) ||
     !isText(data.id, 7, 24) ||
@@ -105,9 +125,11 @@ function validateBarberia(data: unknown): BarberAppointmentRecord | null {
     !isText(data.client_phone, 6, 32) ||
     !/^[+0-9().\-\s]+$/.test(data.client_phone) ||
     !isText(data.service_id, 1, 80) ||
+    !serviceIds ||
     !isText(data.staff_id, 1, 80) ||
     !isDate(data.appointment_date) ||
     !isTime(data.appointment_time) ||
+    !getBarberTimeSlots().includes(data.appointment_time) ||
     !isOptionalText(data.notes, 1000)
   ) {
     return null;
@@ -118,6 +140,7 @@ function validateBarberia(data: unknown): BarberAppointmentRecord | null {
     client_name: data.client_name.trim(),
     client_phone: data.client_phone.trim(),
     service_id: data.service_id,
+    service_ids: serviceIds,
     staff_id: data.staff_id,
     appointment_date: data.appointment_date,
     appointment_time: data.appointment_time,
@@ -213,6 +236,7 @@ function validateSubmission(submission: SubmissionBody): ValidatedSubmission | n
 interface PricingResult {
   valid: boolean;
   carwashExtras: CarwashExtra[];
+  bookedServices: BookedServiceDetail[];
 }
 
 async function applyServerPricing(
@@ -220,13 +244,13 @@ async function applyServerPricing(
   submission: ValidatedSubmission,
 ): Promise<PricingResult> {
   if (submission.kind === 'carwash') {
+    const serviceIds = submission.record.service_ids ?? [submission.record.service_id];
     const [serviceResult, vehicleResult] = await Promise.all([
       client
         .from('carwash_services')
-        .select('base_price')
-        .eq('id', submission.record.service_id)
-        .eq('is_active', true)
-        .maybeSingle(),
+        .select('id, name, base_price, duration_minutes')
+        .in('id', serviceIds)
+        .eq('is_active', true),
       client
         .from('carwash_vehicle_types')
         .select('surcharge_multiplier')
@@ -235,10 +259,32 @@ async function applyServerPricing(
     ]);
     if (serviceResult.error) throw serviceResult.error;
     if (vehicleResult.error) throw vehicleResult.error;
-    if (!serviceResult.data || !vehicleResult.data) return { valid: false, carwashExtras: [] };
+    if (!serviceResult.data || serviceResult.data.length !== serviceIds.length || !vehicleResult.data) {
+      return { valid: false, carwashExtras: [], bookedServices: [] };
+    }
 
-    const basePrice = Number(serviceResult.data.base_price);
     const multiplier = Number(vehicleResult.data.surcharge_multiplier);
+    const servicesById = new Map(serviceResult.data.map((service) => [service.id, service]));
+    const bookedServices = serviceIds.map((serviceId) => {
+      const service = servicesById.get(serviceId);
+      if (!service) return null;
+      return {
+        serviceId,
+        name: service.name,
+        price: Math.round(Number(service.base_price) * multiplier),
+        durationMinutes: Number(service.duration_minutes),
+      };
+    });
+    if (!bookedServices.every((service): service is BookedServiceDetail =>
+      service !== null &&
+      isText(service.name, 1, 120) &&
+      isAmount(service.price) &&
+      Number.isInteger(service.durationMinutes) &&
+      service.durationMinutes >= 1
+    )) {
+      return { valid: false, carwashExtras: [], bookedServices: [] };
+    }
+    const pricedServices = bookedServices;
     const selectedIds: CarwashExtra['id'][] = [
       ...(submission.record.include_engine ? ['engine' as const] : []),
       ...(submission.record.include_scent ? ['scent' as const] : []),
@@ -250,7 +296,9 @@ async function applyServerPricing(
         .select('id, name, description, price, is_active')
         .in('id', selectedIds);
       if (error) throw error;
-      if (!data || data.length !== selectedIds.length) return { valid: false, carwashExtras: [] };
+      if (!data || data.length !== selectedIds.length) {
+        return { valid: false, carwashExtras: [], bookedServices: [] };
+      }
       carwashExtras = data.map((extra) => {
         if (extra.id !== 'engine' && extra.id !== 'scent') {
           throw new Error('The Car Wash extras catalog contains an invalid identifier.');
@@ -264,27 +312,28 @@ async function applyServerPricing(
         };
       });
       if (carwashExtras.some((extra) => !extra.isActive || !isAmount(extra.price))) {
-        return { valid: false, carwashExtras: [] };
+        return { valid: false, carwashExtras: [], bookedServices: [] };
       }
     }
 
-    const total = Math.round(basePrice * multiplier)
+    const total = pricedServices.reduce((sum, service) => sum + service.price, 0)
       + carwashExtras.reduce((sum, extra) => sum + extra.price, 0);
-    if (!isAmount(basePrice) || !isAmount(multiplier) || !isAmount(total)) {
-      return { valid: false, carwashExtras: [] };
+    if (!isAmount(multiplier) || !isAmount(total)) {
+      return { valid: false, carwashExtras: [], bookedServices: [] };
     }
     submission.record.total_price = total;
-    return { valid: true, carwashExtras };
+    submission.record.service_details = pricedServices;
+    return { valid: true, carwashExtras, bookedServices: pricedServices };
   }
 
   if (submission.kind === 'barberia') {
+    const serviceIds = submission.record.service_ids ?? [submission.record.service_id];
     const [serviceResult, staffResult] = await Promise.all([
       client
         .from('barber_services')
-        .select('price')
-        .eq('id', submission.record.service_id)
-        .eq('is_active', true)
-        .maybeSingle(),
+        .select('id, name, price, duration_minutes')
+        .in('id', serviceIds)
+        .eq('is_active', true),
       client
         .from('barber_staff')
         .select('id')
@@ -294,20 +343,48 @@ async function applyServerPricing(
     ]);
     if (serviceResult.error) throw serviceResult.error;
     if (staffResult.error) throw staffResult.error;
-    if (!serviceResult.data || !staffResult.data) return { valid: false, carwashExtras: [] };
+    if (
+      !serviceResult.data ||
+      serviceResult.data.length !== serviceIds.length ||
+      !staffResult.data
+    ) return { valid: false, carwashExtras: [], bookedServices: [] };
 
-    const price = Number(serviceResult.data.price);
-    if (!isAmount(price)) return { valid: false, carwashExtras: [] };
+    const servicesById = new Map(serviceResult.data.map((service) => [service.id, service]));
+    const bookedServices = serviceIds.map((serviceId) => {
+      const service = servicesById.get(serviceId);
+      if (!service) return null;
+      return {
+        serviceId,
+        name: service.name,
+        price: Number(service.price),
+        durationMinutes: Number(service.duration_minutes),
+      };
+    });
+    if (!bookedServices.every((service): service is BookedServiceDetail =>
+      service !== null &&
+      isText(service.name, 1, 120) &&
+      isAmount(service.price) &&
+      Number.isInteger(service.durationMinutes) &&
+      service.durationMinutes >= 1
+    )) {
+      return { valid: false, carwashExtras: [], bookedServices: [] };
+    }
+    const pricedServices = bookedServices;
+    const price = pricedServices.reduce((sum, service) => sum + service.price, 0);
+    if (!isAmount(price)) return { valid: false, carwashExtras: [], bookedServices: [] };
     submission.record.price = price;
-    return { valid: true, carwashExtras: [] };
+    submission.record.service_details = pricedServices;
+    return { valid: true, carwashExtras: [], bookedServices: pricedServices };
   }
 
   const items = submission.record.items;
-  if (!items) return { valid: false, carwashExtras: [] };
+  if (!items) return { valid: false, carwashExtras: [], bookedServices: [] };
   const productIds = [...new Set(items.map((item) => item.product_id).filter(
     (id): id is string => typeof id === 'string',
   ))];
-  if (productIds.length !== items.length) return { valid: false, carwashExtras: [] };
+  if (productIds.length !== items.length) {
+    return { valid: false, carwashExtras: [], bookedServices: [] };
+  }
 
   const { data: products, error } = await client
     .from('shop_products')
@@ -315,17 +392,19 @@ async function applyServerPricing(
     .in('id', productIds)
     .eq('in_stock', true);
   if (error) throw error;
-  if (!products || products.length !== productIds.length) return { valid: false, carwashExtras: [] };
+  if (!products || products.length !== productIds.length) {
+    return { valid: false, carwashExtras: [], bookedServices: [] };
+  }
 
   const productsById = new Map(products.map((product) => [product.id, product]));
   const pricedItems: Omit<ShopOrderItemRecord, 'id'>[] = [];
   for (const item of items) {
     const product = item.product_id ? productsById.get(item.product_id) : undefined;
-    if (!product) return { valid: false, carwashExtras: [] };
+    if (!product) return { valid: false, carwashExtras: [], bookedServices: [] };
     const unitPrice = Number(product.price);
     const subtotal = unitPrice * item.quantity;
     if (!isText(product.name, 1, 160) || !isAmount(unitPrice) || !isAmount(subtotal)) {
-      return { valid: false, carwashExtras: [] };
+      return { valid: false, carwashExtras: [], bookedServices: [] };
     }
     pricedItems.push({
       ...item,
@@ -338,13 +417,13 @@ async function applyServerPricing(
   const subtotal = pricedItems.reduce((sum, item) => sum + item.subtotal, 0);
   const deliveryCost = submission.record.order.delivery_type === 'envio' ? 15000 : 0;
   if (!isAmount(subtotal) || !isAmount(subtotal + deliveryCost)) {
-    return { valid: false, carwashExtras: [] };
+    return { valid: false, carwashExtras: [], bookedServices: [] };
   }
   submission.record.items = pricedItems;
   submission.record.order.subtotal = subtotal;
   submission.record.order.delivery_cost = deliveryCost;
   submission.record.order.total = subtotal + deliveryCost;
-  return { valid: true, carwashExtras: [] };
+  return { valid: true, carwashExtras: [], bookedServices: [] };
 }
 
 function getClientIp(request: Request): string | null {
@@ -558,8 +637,15 @@ export async function POST(request: Request) {
       data: validated.kind === 'tienda'
         ? { order: validated.record.order, items: validated.record.items }
         : validated.kind === 'carwash'
-          ? { ...validated.record, included_extras: pricing.carwashExtras }
-          : validated.record,
+          ? {
+            ...validated.record,
+            included_extras: pricing.carwashExtras,
+            included_services: pricing.bookedServices,
+          }
+          : {
+            ...validated.record,
+            included_services: pricing.bookedServices,
+          },
     },
     { status: 201, headers: { 'Cache-Control': 'no-store' } },
   );

@@ -24,7 +24,7 @@ export const CarwashBookingModal: React.FC<CarwashBookingModalProps> = ({
   const [isServicesLoading, setIsServicesLoading] = useState(true);
   const [servicesError, setServicesError] = useState(false);
   const [selectedVehicle, setSelectedVehicle] = useState<VehicleType>(VEHICLE_TYPES[0]);
-  const [selectedService, setSelectedService] = useState<CarwashService>(CARWASH_SERVICES[0]);
+  const [selectedServices, setSelectedServices] = useState<CarwashService[]>([CARWASH_SERVICES[0]]);
   const [selectedDate, setSelectedDate] = useState<string>('Hoy, ' + new Date().toLocaleDateString('es-AR', { weekday: 'short', day: 'numeric', month: 'short' }));
   const [clientName, setClientName] = useState<string>('');
   const [clientPhone, setClientPhone] = useState<string>('');
@@ -43,7 +43,12 @@ export const CarwashBookingModal: React.FC<CarwashBookingModalProps> = ({
           : getStoredCarwashServices();
         if (!active) return;
         setServices(loaded);
-        if (loaded.length > 0) setSelectedService(loaded[0]);
+        setSelectedServices((current) => {
+          const retained = current
+            .map((selected) => loaded.find((service) => service.id === selected.id))
+            .filter((service): service is CarwashService => service !== undefined);
+          return retained.length > 0 ? retained : loaded.slice(0, 1);
+        });
         setServicesError(false);
       } catch (error) {
         console.error('Error al cargar servicios de Car Wash:', error);
@@ -68,16 +73,19 @@ export const CarwashBookingModal: React.FC<CarwashBookingModalProps> = ({
     { label: 'Sábado', value: 'Sábado, 31 Oct' },
   ];
 
-  const calculatedPrice = Math.round(selectedService.basePrice * selectedVehicle.surchargeMultiplier);
+  const calculatedPrice = selectedServices.reduce(
+    (total, service) => total + Math.round(service.basePrice * selectedVehicle.surchargeMultiplier),
+    0,
+  );
 
   const handleConfirm = (e: React.FormEvent) => {
     e.preventDefault();
-    if (services.length === 0 || !clientName || !clientPhone) return;
+    if (selectedServices.length === 0 || !clientName || !clientPhone) return;
 
     const newBooking: BookingAppointment = {
       id: 'PAK-CW-' + Math.floor(1000 + Math.random() * 9000),
       serviceType: 'carwash',
-      serviceName: `${selectedService.name} (${selectedVehicle.name})`,
+      serviceName: `${selectedServices.map((service) => service.name).join(', ')} (${selectedVehicle.name})`,
       vehicleDetails: {
         type: selectedVehicle.name,
         model: vehicleModel || 'No especificado',
@@ -208,7 +216,7 @@ export const CarwashBookingModal: React.FC<CarwashBookingModalProps> = ({
                   onClick={() => setStep(2)}
                   className={`font-semibold ${step >= 2 ? 'text-cyan-400' : 'text-gray-500'}`}
                 >
-                  2. Tratamiento
+                  2. Servicios
                 </button>
                 <ChevronRight className="w-3.5 h-3.5 text-gray-600" />
                 <button
@@ -271,16 +279,26 @@ export const CarwashBookingModal: React.FC<CarwashBookingModalProps> = ({
               {/* Step 2: Select Carwash Package */}
               {step === 2 && (
                 <div className="space-y-3">
-                  <h4 className="text-sm font-semibold text-gray-200">Elige el nivel de lavado o detailing:</h4>
+                  <h4 className="text-sm font-semibold text-gray-200">Elige hasta 10 servicios de lavado o detailing:</h4>
                   <div className="space-y-3">
                     {services.map((srv) => {
                       const price = Math.round(srv.basePrice * selectedVehicle.surchargeMultiplier);
                       return (
-                        <div
+                        <button
                           key={srv.id}
-                          onClick={() => setSelectedService(srv)}
-                          className={`p-4 rounded-2xl border transition-all cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-                            selectedService.id === srv.id
+                          type="button"
+                          disabled={
+                            !selectedServices.some((service) => service.id === srv.id) &&
+                            selectedServices.length >= 10
+                          }
+                          onClick={() => setSelectedServices((current) =>
+                            current.some((service) => service.id === srv.id)
+                              ? current.filter((service) => service.id !== srv.id)
+                              : [...current, srv]
+                          )}
+                          aria-pressed={selectedServices.some((service) => service.id === srv.id)}
+                          className={`w-full text-left p-4 rounded-2xl border transition-all cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                            selectedServices.some((service) => service.id === srv.id)
                               ? 'bg-cyan-500/10 border-cyan-500/80 shadow-[0_0_15px_rgba(0,180,216,0.2)]'
                               : 'bg-white/[0.02] border-white/5 hover:border-white/20'
                           }`}
@@ -307,10 +325,15 @@ export const CarwashBookingModal: React.FC<CarwashBookingModalProps> = ({
                             </span>
                             <span className="block text-[10px] text-gray-500">Precio final p/ {selectedVehicle.name}</span>
                           </div>
-                        </div>
+                        </button>
                       );
                     })}
                   </div>
+                  {selectedServices.length === 0 && (
+                    <p role="status" className="text-xs text-amber-300">
+                      Selecciona al menos un servicio o tratamiento para continuar.
+                    </p>
+                  )}
                   <div className="pt-4 flex justify-between">
                     <button
                       onClick={() => setStep(1)}
@@ -319,7 +342,8 @@ export const CarwashBookingModal: React.FC<CarwashBookingModalProps> = ({
                       Atrás
                     </button>
                     <button
-                      onClick={() => setStep(3)}
+                      onClick={() => selectedServices.length > 0 && setStep(3)}
+                      disabled={selectedServices.length === 0}
                       className="px-6 py-2.5 rounded-xl bg-cyan-400 text-black font-bold text-xs uppercase tracking-wider hover:bg-cyan-300 transition-all shadow-md shadow-cyan-500/20"
                     >
                       Continuar al Día del Lavado
@@ -372,7 +396,7 @@ export const CarwashBookingModal: React.FC<CarwashBookingModalProps> = ({
               {step === 4 && (
                 <form onSubmit={handleConfirm} className="space-y-4">
                   <div className="p-3.5 rounded-2xl bg-cyan-500/10 border border-cyan-500/30 text-xs text-cyan-200">
-                    Resumen: <strong>{selectedService.name}</strong> para <strong>{selectedVehicle.name}</strong> el <strong>{selectedDate} · horario a coordinar</strong> ({formatPrice(calculatedPrice)})
+                    Resumen: <strong>{selectedServices.map((service) => service.name).join(', ')}</strong> para <strong>{selectedVehicle.name}</strong> el <strong>{selectedDate} · horario a coordinar</strong> ({formatPrice(calculatedPrice)})
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

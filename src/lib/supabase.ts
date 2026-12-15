@@ -1,5 +1,12 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import type { BarberService, BarberStaff, CarwashExtra, CarwashService, Product } from '@/types';
+import type {
+  BarberService,
+  BarberStaff,
+  BookedServiceDetail,
+  CarwashExtra,
+  CarwashService,
+  Product,
+} from '@/types';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
@@ -51,6 +58,8 @@ export interface CarwashAppointmentRecord {
   vehicle_model: string;
   vehicle_plate: string;
   service_id: string;
+  service_ids?: string[];
+  service_details?: BookedServiceDetail[];
   include_engine: boolean;
   include_scent: boolean;
   appointment_date: string;
@@ -89,6 +98,8 @@ export interface BarberAppointmentRecord {
   client_name: string;
   client_phone: string;
   service_id: string;
+  service_ids?: string[];
+  service_details?: BookedServiceDetail[];
   staff_id?: string;
   appointment_date: string;
   appointment_time: string;

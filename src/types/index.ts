@@ -40,6 +40,13 @@ export interface CarwashExtra {
   isActive: boolean;
 }
 
+export interface BookedServiceDetail {
+  serviceId: string;
+  name: string;
+  price: number;
+  durationMinutes: number;
+}
+
 export interface Product {
   id: string;
   name: string;

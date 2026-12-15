@@ -905,11 +905,19 @@ export default function AdminDashboardPage() {
                               </span>
                             </div>
 
-                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                            <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs">
                               <div>
                                 <span className="text-gray-500">Cliente: </span>
                                 <strong className="text-white">{apt.client_name}</strong>
                                 <div className="text-gray-400">{apt.client_phone}</div>
+                              </div>
+                              <div>
+                                <span className="text-gray-500">Servicios: </span>
+                                <span className="text-gray-300">
+                                  {apt.service_details?.length
+                                    ? apt.service_details.map((service) => service.name).join(', ')
+                                    : cwServices.find((service) => service.id === apt.service_id)?.name || apt.service_id}
+                                </span>
                               </div>
                               <div>
                                 <span className="text-gray-500">Adicionales: </span>
@@ -1645,11 +1653,19 @@ export default function AdminDashboardPage() {
                             </span>
                           </div>
 
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
                             <div>
                               <span className="text-gray-500">Cliente: </span>
                               <strong className="text-white">{apt.client_name}</strong>
                               <div className="text-gray-400">{apt.client_phone}</div>
+                            </div>
+                            <div>
+                              <span className="text-gray-500">Servicios: </span>
+                              <span className="text-gray-300">
+                                {apt.service_details?.length
+                                  ? apt.service_details.map((service) => service.name).join(', ')
+                                  : barberServices.find((service) => service.id === apt.service_id)?.name || apt.service_id}
+                              </span>
                             </div>
                             <div>
                               <span className="text-gray-500">Total: </span>

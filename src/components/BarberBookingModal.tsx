@@ -6,6 +6,7 @@ import { BARBER_SERVICES, BARBER_STAFF } from '@/data/mockData';
 import { BarberService, BarberStaff, BookingAppointment } from '@/types';
 import { createWhatsAppUrl, formatPrice } from '@/utils/whatsapp';
 import { getStoredBarberServices } from '@/lib/adminStore';
+import { getBarberTimeSlots } from '@/utils/booking';
 import {
   getActiveBarberServices,
   getActiveBarberStaff,
@@ -28,7 +29,7 @@ export const BarberBookingModal: React.FC<BarberBookingModalProps> = ({
   const [services, setServices] = useState<BarberService[]>([]);
   const [isServicesLoading, setIsServicesLoading] = useState(true);
   const [servicesError, setServicesError] = useState(false);
-  const [selectedService, setSelectedService] = useState<BarberService>(BARBER_SERVICES[0]);
+  const [selectedServices, setSelectedServices] = useState<BarberService[]>([BARBER_SERVICES[0]]);
   const [staffList, setStaffList] = useState<BarberStaff[]>(BARBER_STAFF);
   const [selectedStaff, setSelectedStaff] = useState<BarberStaff>(BARBER_STAFF[0]);
   const [allowStaffSelection, setAllowStaffSelection] = useState(false);
@@ -53,7 +54,12 @@ export const BarberBookingModal: React.FC<BarberBookingModalProps> = ({
           : getStoredBarberServices();
         if (!active) return;
         setServices(loaded);
-        if (loaded.length > 0) setSelectedService(loaded[0]);
+        setSelectedServices((current) => {
+          const retained = current
+            .map((selected) => loaded.find((service) => service.id === selected.id))
+            .filter((service): service is BarberService => service !== undefined);
+          return retained.length > 0 ? retained : loaded.slice(0, 1);
+        });
         setServicesError(false);
       } catch (error) {
         console.error('Error al cargar servicios de barbería:', error);
@@ -94,22 +100,27 @@ export const BarberBookingModal: React.FC<BarberBookingModalProps> = ({
     { label: 'Sábado', value: 'Sábado, 31 Oct' },
   ];
 
-  const times = ['10:00', '11:00', '12:30', '14:00', '15:00', '16:00', '17:30', '19:00', '20:00'];
+  const times = getBarberTimeSlots();
+  const selectedServicesPrice = selectedServices.reduce((total, service) => total + service.price, 0);
+  const selectedServicesDuration = selectedServices.reduce(
+    (total, service) => total + service.durationMinutes,
+    0,
+  );
 
   const handleConfirm = (e: React.FormEvent) => {
     e.preventDefault();
-    if (services.length === 0 || !clientName || !clientPhone) return;
+    if (selectedServices.length === 0 || !clientName || !clientPhone) return;
 
     const newBooking: BookingAppointment = {
       id: 'PAK-B-' + Math.floor(1000 + Math.random() * 9000),
       serviceType: 'barberia',
-      serviceName: selectedService.name,
+      serviceName: selectedServices.map((service) => service.name).join(', '),
       staffName: selectedStaff.name,
       clientName,
       clientPhone,
       date: selectedDate,
       time: selectedTime,
-      price: selectedService.price,
+      price: selectedServicesPrice,
       status: 'confirmado',
     };
 
@@ -165,7 +176,7 @@ export const BarberBookingModal: React.FC<BarberBookingModalProps> = ({
                   <span className="font-mono font-bold text-amber-400">{confirmedBooking.id}</span>
                 </div>
                 <div className="flex justify-between py-1 border-b border-white/5">
-                  <span className="text-gray-400">Servicio:</span>
+                  <span className="text-gray-400">Servicios:</span>
                   <span className="font-semibold text-white">{confirmedBooking.serviceName}</span>
                 </div>
                 <div className="flex justify-between py-1 border-b border-white/5">
@@ -219,7 +230,7 @@ export const BarberBookingModal: React.FC<BarberBookingModalProps> = ({
                   onClick={() => setStep(1)}
                   className={`font-semibold ${step >= 1 ? 'text-amber-400' : 'text-gray-500'}`}
                 >
-                  1. Servicio
+                  1. Servicios
                 </button>
                 <ChevronRight className="w-3.5 h-3.5 text-gray-600" />
                 {showStaffSelection && (
@@ -251,14 +262,24 @@ export const BarberBookingModal: React.FC<BarberBookingModalProps> = ({
               {/* Step 1: Select Service */}
               {step === 1 && (
                 <div className="space-y-3">
-                  <h4 className="text-sm font-semibold text-gray-200">Elige tu servicio de barbería:</h4>
+                  <h4 className="text-sm font-semibold text-gray-200">Elegí hasta 10 servicios de barbería:</h4>
                   <div className="space-y-2.5">
                     {services.map((srv) => (
-                      <div
+                      <button
                         key={srv.id}
-                        onClick={() => setSelectedService(srv)}
-                        className={`p-4 rounded-2xl border transition-all cursor-pointer flex items-center justify-between ${
-                          selectedService.id === srv.id
+                        type="button"
+                        disabled={
+                          !selectedServices.some((service) => service.id === srv.id) &&
+                          selectedServices.length >= 10
+                        }
+                        onClick={() => setSelectedServices((current) =>
+                          current.some((service) => service.id === srv.id)
+                            ? current.filter((service) => service.id !== srv.id)
+                            : [...current, srv]
+                        )}
+                        aria-pressed={selectedServices.some((service) => service.id === srv.id)}
+                        className={`w-full text-left p-4 rounded-2xl border transition-all cursor-pointer flex items-center justify-between ${
+                          selectedServices.some((service) => service.id === srv.id)
                             ? 'bg-amber-500/10 border-amber-500/80 shadow-[0_0_15px_rgba(229,169,60,0.2)]'
                             : 'bg-white/[0.02] border-white/5 hover:border-white/20'
                         }`}
@@ -277,15 +298,16 @@ export const BarberBookingModal: React.FC<BarberBookingModalProps> = ({
                             {formatPrice(srv.price)}
                           </span>
                         </div>
-                      </div>
+                      </button>
                     ))}
                   </div>
                   <div className="pt-4 flex justify-end">
                     <button
-                      onClick={() => setStep(2)}
+                      onClick={() => selectedServices.length > 0 && setStep(2)}
+                      disabled={selectedServices.length === 0}
                       className="px-6 py-2.5 rounded-xl bg-amber-400 text-black font-bold text-xs uppercase tracking-wider hover:bg-amber-300 transition-all shadow-md shadow-amber-500/20"
                     >
-                      Continuar a Fecha & Hora
+                      Continuar con {selectedServices.length} servicio(s)
                     </button>
                   </div>
                 </div>
@@ -395,7 +417,7 @@ export const BarberBookingModal: React.FC<BarberBookingModalProps> = ({
               {step === detailsStep && (
                 <form onSubmit={handleConfirm} className="space-y-4">
                   <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200">
-                    Resumen: <strong>{selectedService.name}</strong> con <strong>{selectedStaff.name}</strong> el <strong>{selectedDate} a las {selectedTime} hs</strong> ({formatPrice(selectedService.price)})
+                    Resumen: <strong>{selectedServices.map((service) => service.name).join(', ')}</strong> con <strong>{selectedStaff.name}</strong> el <strong>{selectedDate} a las {selectedTime} hs</strong> · {selectedServicesDuration} min · {formatPrice(selectedServicesPrice)}
                   </div>
 
                   <div>

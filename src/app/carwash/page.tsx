@@ -15,7 +15,7 @@ import {
   ArrowRight,
 } from 'lucide-react';
 import { VEHICLE_TYPES } from '@/data/mockData';
-import { CarwashExtra, CarwashService, VehicleType } from '@/types';
+import { BookedServiceDetail, CarwashExtra, CarwashService, VehicleType } from '@/types';
 import { createWhatsAppUrl, formatPrice } from '@/utils/whatsapp';
 import {
   getStoredCarwashExtras,
@@ -38,8 +38,8 @@ export default function CarwashPage() {
   const [isExtrasLoading, setIsExtrasLoading] = useState(true);
   const [extrasError, setExtrasError] = useState(false);
   const [selectedVehicle, setSelectedVehicle] = useState<VehicleType>(VEHICLE_TYPES[0]);
-  const [selectedService, setSelectedService] = useState<CarwashService | null>(null);
-  const activeService = selectedService ?? services[0] ?? null;
+  const [selectedServices, setSelectedServices] = useState<CarwashService[]>([]);
+  const activeService = selectedServices[0] ?? null;
 
   useEffect(() => {
     let active = true;
@@ -50,9 +50,12 @@ export default function CarwashPage() {
           : getStoredCarwashServices();
         if (!active) return;
         setServices(loaded);
-        setSelectedService((current) =>
-          loaded.find((service) => service.id === current?.id) ?? loaded[0] ?? null
-        );
+        setSelectedServices((current) => {
+          const retained = current
+            .map((selected) => loaded.find((service) => service.id === selected.id))
+            .filter((service): service is CarwashService => service !== undefined);
+          return retained.length > 0 ? retained : loaded.slice(0, 1);
+        });
         setServicesError(false);
       } catch (error) {
         console.error('Error al cargar los servicios de Car Wash:', error);
@@ -140,9 +143,14 @@ export default function CarwashPage() {
   const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const handleTurnstileTokenChange = useCallback((token: string) => setTurnstileToken(token), []);
 
-  const basePrice = activeService
-    ? Math.round(activeService.basePrice * selectedVehicle.surchargeMultiplier)
-    : 0;
+  const selectedServicesPrice = selectedServices.reduce(
+    (total, service) => total + Math.round(service.basePrice * selectedVehicle.surchargeMultiplier),
+    0,
+  );
+  const selectedServicesDuration = selectedServices.reduce(
+    (total, service) => total + service.durationMinutes,
+    0,
+  );
   const engineExtra = extras.find((extra) => extra.id === 'engine');
   const scentExtra = extras.find((extra) => extra.id === 'scent');
   const selectedExtras = extras.filter((extra) =>
@@ -150,7 +158,7 @@ export default function CarwashPage() {
   );
   const enginePrice = includeEngine && engineExtra ? engineExtra.price : 0;
   const scentPrice = includeScent && scentExtra ? scentExtra.price : 0;
-  const totalPrice = basePrice + enginePrice + scentPrice;
+  const totalPrice = selectedServicesPrice + enginePrice + scentPrice;
 
   const handleBookingSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -158,7 +166,7 @@ export default function CarwashPage() {
       window.open(confirmedWhatsAppUrl, '_blank', 'noopener,noreferrer');
       return;
     }
-    if (!activeService) return;
+    if (selectedServices.length === 0) return;
     if (!clientName.trim() || !clientPhone.trim()) {
       alert('Por favor completa tu nombre y teléfono para confirmar la reserva.');
       return;
@@ -177,6 +185,12 @@ export default function CarwashPage() {
 
     let confirmedTotalPrice = totalPrice;
     let confirmedExtras = selectedExtras;
+    let confirmedServices: BookedServiceDetail[] = selectedServices.map((service) => ({
+      serviceId: service.id,
+      name: service.name,
+      price: Math.round(service.basePrice * selectedVehicle.surchargeMultiplier),
+      durationMinutes: service.durationMinutes,
+    }));
     try {
       const appointment = {
         id: appointmentId,
@@ -186,6 +200,8 @@ export default function CarwashPage() {
         vehicle_model: vehicleModel.trim() || selectedVehicle.name,
         vehicle_plate: vehiclePlate ? vehiclePlate.trim().toUpperCase() : 'A CONFIRMAR',
         service_id: activeService.id,
+        service_ids: selectedServices.map((service) => service.id),
+        service_details: confirmedServices,
         include_engine: includeEngine,
         include_scent: includeScent,
         appointment_date: isoDate,
@@ -198,6 +214,7 @@ export default function CarwashPage() {
         const saved = await submitPublicForm<{
           total_price: number;
           included_extras: CarwashExtra[];
+          included_services: BookedServiceDetail[];
         }>(
           'carwash',
           appointment,
@@ -207,6 +224,8 @@ export default function CarwashPage() {
           !saved ||
           typeof saved.total_price !== 'number' ||
           !Array.isArray(saved.included_extras) ||
+          !Array.isArray(saved.included_services) ||
+          saved.included_services.length !== selectedServices.length ||
           saved.included_extras.some((extra) =>
             typeof extra?.name !== 'string' || typeof extra.price !== 'number'
           )
@@ -215,6 +234,7 @@ export default function CarwashPage() {
         }
         confirmedTotalPrice = saved.total_price;
         confirmedExtras = saved.included_extras;
+        confirmedServices = saved.included_services;
       } else if (process.env.NODE_ENV === 'production') {
         throw new Error('Las reservas no están disponibles porque falta configurar Supabase.');
       } else {
@@ -233,7 +253,8 @@ export default function CarwashPage() {
 • *Vehículo:* ${vehicleModel.trim() || selectedVehicle.name} (${selectedVehicle.name})
 • *Patente:* ${vehiclePlate ? vehiclePlate.trim().toUpperCase() : 'A confirmar'}
 
-• *Servicio:* ${activeService.name}
+• *Servicios:*
+${confirmedServices.map((service) => `  - ${service.name} (${formatPrice(service.price)})`).join('\n')}
 ${confirmedExtras.map((extra) => `• *Extra:* ${extra.name} (+ ${formatPrice(extra.price)})\n`).join('')}• *Fecha:* ${selectedDate}
 • *Horario:* A coordinar por WhatsApp
 
@@ -398,20 +419,30 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Car Was
                   2
                 </span>
                 <h2 className="text-sm sm:text-base font-bold text-white uppercase tracking-wider">
-                  Nivel de Servicio o Tratamiento
+                  Elegí los Servicios o Tratamientos
                 </h2>
               </div>
+              <p className="text-xs text-gray-400 mb-4">
+                Podés combinar hasta 10 tratamientos en una misma reserva.
+              </p>
 
               <div className="space-y-3">
                 {services.map((srv) => {
-                  const isSelected = activeService?.id === srv.id;
+                  const isSelected = selectedServices.some((service) => service.id === srv.id);
                   const price = Math.round(srv.basePrice * selectedVehicle.surchargeMultiplier);
 
                   return (
-                    <div
+                    <button
                       key={srv.id}
-                      onClick={() => setSelectedService(srv)}
-                      className={`p-4 sm:p-5 rounded-xl border transition-all cursor-pointer ${
+                      type="button"
+                      disabled={!isSelected && selectedServices.length >= 10}
+                      onClick={() => setSelectedServices((current) =>
+                        isSelected
+                          ? current.filter((service) => service.id !== srv.id)
+                          : [...current, srv]
+                      )}
+                      aria-pressed={isSelected}
+                      className={`w-full text-left p-4 sm:p-5 rounded-xl border transition-all ${
                         isSelected
                           ? 'bg-[#182635] border-[#20BFFF] shadow-md'
                           : 'bg-[#08090B]/60 border-white/[0.06] hover:border-white/20'
@@ -441,10 +472,15 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Car Was
                           </div>
                         ))}
                       </div>
-                    </div>
+                    </button>
                   );
                 })}
               </div>
+              {selectedServices.length === 0 && (
+                <p role="status" className="text-xs text-amber-300 mt-3">
+                  Seleccioná al menos un servicio o tratamiento para continuar.
+                </p>
+              )}
 
               {/* Optional Extras */}
               <div className="mt-5 pt-4 border-t border-white/[0.06] space-y-2.5">
@@ -620,10 +656,15 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Car Was
                 </div>
 
                 <div className="flex justify-between py-1 border-b border-white/[0.05]">
-                  <span className="text-gray-400">Servicio:</span>
+                  <span className="text-gray-400">Servicios:</span>
                   <span className="font-semibold text-white text-right">
-                    {activeService?.name}
+                    {selectedServices.map((service) => service.name).join(', ') || 'Sin seleccionar'}
                   </span>
+                </div>
+
+                <div className="flex justify-between py-1 border-b border-white/[0.05]">
+                  <span className="text-gray-400">Duración estimada:</span>
+                  <span className="font-semibold text-white text-right">{selectedServicesDuration} minutos</span>
                 </div>
 
                 <div className="flex justify-between py-1 border-b border-white/[0.05]">
@@ -684,7 +725,11 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Car Was
               <button
                 type="button"
                 onClick={handleBookingSubmit}
-                disabled={isSubmitting || (isSupabaseConfigured && !turnstileToken && !confirmedWhatsAppUrl)}
+                disabled={
+                  isSubmitting ||
+                  (selectedServices.length === 0 && !confirmedWhatsAppUrl) ||
+                  (isSupabaseConfigured && !turnstileToken && !confirmedWhatsAppUrl)
+                }
                 className="w-full py-4 px-6 rounded-xl bg-[#20BFFF] hover:bg-[#1bb0ec] disabled:opacity-50 text-[#08090B] font-extrabold text-xs uppercase tracking-wider flex items-center justify-center gap-2.5 transition-all shadow-xl active:scale-95 cursor-pointer"
               >
                 <Phone className="icon-sm stroke-[2.2]" />
