@@ -1070,9 +1070,18 @@ export default function AdminDashboardPage() {
                         </div>
                         <h3 className="text-base font-bold text-white uppercase">{srv.name}</h3>
                         <p className="text-xs text-gray-400 leading-relaxed">{srv.description}</p>
+                        {srv.features.length > 0 && (
+                          <ul className="space-y-1 text-[11px] text-gray-300 pt-1">
+                            {srv.features.map((feat, idx) => (
+                              <li key={idx} className="flex items-center gap-1.5">
+                                <span className="text-[#20BFFF]">•</span>
+                                <span>{feat}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
                         <div className="text-lg font-black text-[#20BFFF] font-mono">
-                          {formatPrice(srv.basePrice)}{' '}
-                          <span className="text-xs text-gray-500 font-normal">base auto</span>
+                          {formatPrice(srv.basePrice)}
                         </div>
                       </div>
 
@@ -2411,7 +2420,7 @@ export default function AdminDashboardPage() {
                   id,
                   client_name: (form.elements.namedItem('clientName') as HTMLInputElement).value,
                   client_phone: (form.elements.namedItem('clientPhone') as HTMLInputElement).value,
-                  vehicle_type_id: (form.elements.namedItem('vehicleType') as HTMLSelectElement).value,
+                  vehicle_type_id: 'auto',
                   vehicle_model: (form.elements.namedItem('vehicleModel') as HTMLInputElement).value,
                   vehicle_plate: (form.elements.namedItem('vehiclePlate') as HTMLInputElement).value.toUpperCase(),
                   service_id: (form.elements.namedItem('serviceId') as HTMLSelectElement).value,
@@ -2459,30 +2468,18 @@ export default function AdminDashboardPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-gray-400 uppercase font-semibold block mb-1">Tipo</label>
-                  <select
-                    name="vehicleType"
-                    className="w-full px-3 py-2 rounded-xl bg-black border border-white/10 text-white focus:outline-none"
-                  >
-                    <option value="auto">Auto</option>
-                    <option value="suv">SUV</option>
-                    <option value="camioneta">Camioneta</option>
-                    <option value="moto">Moto</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="text-gray-400 uppercase font-semibold block mb-1">Modelo</label>
+                  <label className="text-gray-400 uppercase font-semibold block mb-1">Vehículo / Modelo</label>
                   <input
                     name="vehicleModel"
                     required
-                    placeholder="Ej: VW Gol Trend"
+                    placeholder="Ej: VW Gol Trend / Toyota Hilux"
                     className="w-full px-3 py-2 rounded-xl bg-black border border-white/10 text-white focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label className="text-gray-400 uppercase font-semibold block mb-1">Patente</label>
+                  <label className="text-gray-400 uppercase font-semibold block mb-1">Patente / Chapa</label>
                   <input
                     name="vehiclePlate"
                     required
@@ -2594,13 +2591,18 @@ export default function AdminDashboardPage() {
               onSubmit={async (e) => {
                 e.preventDefault();
                 const form = e.currentTarget;
+                const featuresRaw = (form.elements.namedItem('features') as HTMLTextAreaElement).value;
+                const parsedFeatures = featuresRaw
+                  .split('\n')
+                  .map((line) => line.trim())
+                  .filter(Boolean);
                 const newSrv: CarwashService = {
                   id: editingCwService ? editingCwService.id : `cw-${Date.now()}`,
                   name: (form.elements.namedItem('name') as HTMLInputElement).value,
                   description: (form.elements.namedItem('description') as HTMLTextAreaElement).value,
                   basePrice: Number((form.elements.namedItem('price') as HTMLInputElement).value),
                   durationMinutes: Number((form.elements.namedItem('duration') as HTMLInputElement).value),
-                  features: editingCwService ? editingCwService.features : ['Lavado completo a mano', 'Aspirado integral'],
+                  features: parsedFeatures,
                 };
                 try {
                   if (isSupabaseConfigured) {
@@ -2641,12 +2643,12 @@ export default function AdminDashboardPage() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-gray-400 uppercase font-semibold block mb-1">Precio Base (Gs.)</label>
+                  <label className="text-gray-400 uppercase font-semibold block mb-1">Precio (Gs.)</label>
                   <input
                     type="number"
                     name="price"
                     required
-                    defaultValue={editingCwService?.basePrice || 10000}
+                    defaultValue={editingCwService?.basePrice || 50000}
                     className="w-full px-3 py-2 rounded-xl bg-black border border-white/10 text-white font-mono focus:outline-none focus:border-[#20BFFF]"
                   />
                 </div>
@@ -2660,6 +2662,19 @@ export default function AdminDashboardPage() {
                     className="w-full px-3 py-2 rounded-xl bg-black border border-white/10 text-white font-mono focus:outline-none focus:border-[#20BFFF]"
                   />
                 </div>
+              </div>
+
+              <div>
+                <label className="text-gray-400 uppercase font-semibold block mb-1">
+                  Detalles incluidos (uno por línea)
+                </label>
+                <textarea
+                  name="features"
+                  rows={4}
+                  placeholder={'Ej:\nEspuma Snow Foam\nAspirado profundo\nLimpieza de cristales'}
+                  defaultValue={editingCwService?.features.join('\n') || ''}
+                  className="w-full px-3 py-2 rounded-xl bg-black border border-white/10 text-white focus:outline-none focus:border-[#20BFFF]"
+                />
               </div>
 
               <div className="pt-4 border-t border-white/10 flex items-center justify-end gap-3">

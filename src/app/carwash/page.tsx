@@ -4,18 +4,11 @@ import React, { useCallback, useState, useEffect } from 'react';
 import Link from 'next/link';
 import {
   ArrowLeft,
-  Calendar,
-  Car,
-  ShieldCheck,
-  Droplets,
-  Sparkles,
   Phone,
   CheckCircle2,
-  ChevronRight,
   ArrowRight,
 } from 'lucide-react';
-import { VEHICLE_TYPES } from '@/data/mockData';
-import { BookedServiceDetail, CarwashExtra, CarwashService, VehicleType } from '@/types';
+import { BookedServiceDetail, CarwashExtra, CarwashService } from '@/types';
 import { createWhatsAppUrl, formatPrice, PAKOVA_CARWASH_WHATSAPP_NUMBER } from '@/utils/whatsapp';
 import {
   getStoredCarwashExtras,
@@ -38,7 +31,6 @@ export default function CarwashPage() {
   const [servicesError, setServicesError] = useState(false);
   const [isExtrasLoading, setIsExtrasLoading] = useState(true);
   const [extrasError, setExtrasError] = useState(false);
-  const [selectedVehicle, setSelectedVehicle] = useState<VehicleType>(VEHICLE_TYPES[0]);
   const [selectedServices, setSelectedServices] = useState<CarwashService[]>([]);
   const [carwashWhatsapp, setCarwashWhatsapp] = useState(PAKOVA_CARWASH_WHATSAPP_NUMBER);
   const activeService = selectedServices[0] ?? null;
@@ -154,7 +146,7 @@ export default function CarwashPage() {
   const handleTurnstileTokenChange = useCallback((token: string) => setTurnstileToken(token), []);
 
   const selectedServicesPrice = selectedServices.reduce(
-    (total, service) => total + Math.round(service.basePrice * selectedVehicle.surchargeMultiplier),
+    (total, service) => total + Math.round(service.basePrice),
     0,
   );
   const selectedServicesDuration = selectedServices.reduce(
@@ -198,7 +190,7 @@ export default function CarwashPage() {
     let confirmedServices: BookedServiceDetail[] = selectedServices.map((service) => ({
       serviceId: service.id,
       name: service.name,
-      price: Math.round(service.basePrice * selectedVehicle.surchargeMultiplier),
+      price: Math.round(service.basePrice),
       durationMinutes: service.durationMinutes,
     }));
     try {
@@ -206,8 +198,8 @@ export default function CarwashPage() {
         id: appointmentId,
         client_name: clientName.trim(),
         client_phone: clientPhone.trim(),
-        vehicle_type_id: selectedVehicle.id,
-        vehicle_model: vehicleModel.trim() || selectedVehicle.name,
+        vehicle_type_id: 'auto',
+        vehicle_model: vehicleModel.trim() || 'Vehículo',
         vehicle_plate: vehiclePlate ? vehiclePlate.trim().toUpperCase() : 'A CONFIRMAR',
         service_id: activeService.id,
         service_ids: selectedServices.map((service) => service.id),
@@ -260,7 +252,7 @@ export default function CarwashPage() {
 -----------------------------------------
 • *Cliente:* ${clientName.trim()}
 • *Teléfono:* ${clientPhone.trim()}
-• *Vehículo:* ${vehicleModel.trim() || selectedVehicle.name} (${selectedVehicle.name})
+• *Vehículo:* ${vehicleModel.trim() || 'A confirmar'}
 • *Patente:* ${vehiclePlate ? vehiclePlate.trim().toUpperCase() : 'A confirmar'}
 
 • *Servicios:*
@@ -346,7 +338,7 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Car Was
             Tu vehículo, como nuevo
           </h1>
           <p className="text-xs sm:text-sm text-[#A6A8AD] max-w-lg leading-relaxed">
-            Elegí el tipo de vehículo, seleccioná el tratamiento que necesita y confirmá tu turno directamente por WhatsApp.
+            Elegí el servicio que necesita tu vehículo y confirmá tu turno directamente por WhatsApp.
           </p>
         </div>
       </section>
@@ -372,61 +364,11 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Car Was
           {/* Left Column: Interactive Stepper Form (8 cols) */}
           <div className="lg:col-span-7 xl:col-span-8 space-y-8">
             
-            {/* Step 1: Select Vehicle Type */}
+            {/* Step 1: Select Wash Package */}
             <section className="bg-[#111318] p-5 sm:p-6 rounded-2xl border border-white/[0.08]">
               <div className="flex items-center gap-2 mb-4">
                 <span className="icon-md rounded-lg bg-[#20BFFF]/10 border border-[#20BFFF]/30 text-[#20BFFF] text-xs font-bold flex items-center justify-center">
                   1
-                </span>
-                <h2 className="text-sm sm:text-base font-bold text-white uppercase tracking-wider">
-                  Tipo de Vehículo
-                </h2>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {VEHICLE_TYPES.map((v) => {
-                  const isSelected = selectedVehicle.id === v.id;
-                  return (
-                    <button
-                      key={v.id}
-                      type="button"
-                      onClick={() => setSelectedVehicle(v)}
-                      className={`p-4 rounded-xl border text-left transition-all flex items-center gap-3.5 ${
-                        isSelected
-                          ? 'bg-[#182635] border-[#20BFFF] shadow-md'
-                          : 'bg-[#08090B]/60 border-white/[0.06] hover:border-white/20'
-                      }`}
-                    >
-                      <div
-                        className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${
-                          isSelected
-                            ? 'bg-[#20BFFF] text-[#08090B]'
-                            : 'bg-white/5 text-gray-400'
-                        }`}
-                      >
-                        <Car className="icon-md stroke-[1.8]" />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="text-xs font-bold text-white truncate">{v.name}</div>
-                        <div className="text-[11px] text-gray-400 mt-0.5">
-                          {v.surchargeMultiplier === 1
-                            ? 'Tarifa estándar'
-                            : v.surchargeMultiplier > 1
-                            ? `+${Math.round((v.surchargeMultiplier - 1) * 100)}% por porte`
-                            : '-30% porte reducido'}
-                        </div>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
-
-            {/* Step 2: Select Wash Package */}
-            <section className="bg-[#111318] p-5 sm:p-6 rounded-2xl border border-white/[0.08]">
-              <div className="flex items-center gap-2 mb-4">
-                <span className="icon-md rounded-lg bg-[#20BFFF]/10 border border-[#20BFFF]/30 text-[#20BFFF] text-xs font-bold flex items-center justify-center">
-                  2
                 </span>
                 <h2 className="text-sm sm:text-base font-bold text-white uppercase tracking-wider">
                   Elegí los Servicios o Tratamientos
@@ -439,7 +381,7 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Car Was
               <div className="space-y-3">
                 {services.map((srv) => {
                   const isSelected = selectedServices.some((service) => service.id === srv.id);
-                  const price = Math.round(srv.basePrice * selectedVehicle.surchargeMultiplier);
+                  const price = Math.round(srv.basePrice);
 
                   return (
                     <button
@@ -533,11 +475,11 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Car Was
               </div>
             </section>
 
-            {/* Step 3: Date Picker */}
+            {/* Step 2: Date Picker */}
             <section className="bg-[#111318] p-5 sm:p-6 rounded-2xl border border-white/[0.08]">
               <div className="flex items-center gap-2 mb-4">
                 <span className="icon-md rounded-lg bg-[#20BFFF]/10 border border-[#20BFFF]/30 text-[#20BFFF] text-xs font-bold flex items-center justify-center">
-                  3
+                  2
                 </span>
                 <h2 className="text-sm sm:text-base font-bold text-white uppercase tracking-wider">
                   Día del Turno
@@ -567,11 +509,11 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Car Was
 
             </section>
 
-            {/* Step 4: Client & Vehicle Details */}
+            {/* Step 3: Client & Vehicle Details */}
             <section className="bg-[#111318] p-5 sm:p-6 rounded-2xl border border-white/[0.08]">
               <div className="flex items-center gap-2 mb-4">
                 <span className="icon-md rounded-lg bg-[#20BFFF]/10 border border-[#20BFFF]/30 text-[#20BFFF] text-xs font-bold flex items-center justify-center">
-                  4
+                  3
                 </span>
                 <h2 className="text-sm sm:text-base font-bold text-white uppercase tracking-wider">
                   Datos del Vehículo y de Contacto
@@ -658,13 +600,6 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Car Was
               </h3>
 
               <div className="space-y-3 text-xs mb-6">
-                <div className="flex justify-between py-1 border-b border-white/[0.05]">
-                  <span className="text-gray-400">Vehículo:</span>
-                  <span className="font-semibold text-white text-right">
-                    {selectedVehicle.name}
-                  </span>
-                </div>
-
                 <div className="flex justify-between py-1 border-b border-white/[0.05]">
                   <span className="text-gray-400">Servicios:</span>
                   <span className="font-semibold text-white text-right">
