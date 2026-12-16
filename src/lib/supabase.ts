@@ -9,6 +9,7 @@ import type {
   ProductSpec,
   ProductVariant,
 } from '@/types';
+import { DEFAULT_SETTINGS, type BusinessSettings } from '@/lib/adminStore';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
@@ -338,6 +339,68 @@ export async function saveShopProductToSupabase(product: Product): Promise<void>
 
 export async function deleteShopProductFromSupabase(id: string): Promise<void> {
   await callAdminApi('deleteShopProduct', { id });
+}
+
+interface BusinessSettingsRecord {
+  business_name: string;
+  whatsapp_number: string;
+  carwash_whatsapp_number?: string | null;
+  address: string;
+  opening_hours: string;
+  about_header_title: string;
+  about_header_subtitle: string;
+  about_intro_title: string;
+  about_intro_body: string;
+  about_carwash_title: string;
+  about_carwash_description: string;
+  about_shop_title: string;
+  about_shop_description: string;
+  about_barber_title: string;
+  about_barber_description: string;
+  about_highlights: string[] | null;
+}
+
+function mapBusinessSettings(row: BusinessSettingsRecord): BusinessSettings {
+  return {
+    ...DEFAULT_SETTINGS,
+    businessName: row.business_name || DEFAULT_SETTINGS.businessName,
+    whatsappNumber: row.whatsapp_number || DEFAULT_SETTINGS.whatsappNumber,
+    carwashWhatsappNumber:
+      row.carwash_whatsapp_number || DEFAULT_SETTINGS.carwashWhatsappNumber,
+    address: row.address || DEFAULT_SETTINGS.address,
+    openingHours: row.opening_hours || DEFAULT_SETTINGS.openingHours,
+    aboutHeaderTitle: row.about_header_title || DEFAULT_SETTINGS.aboutHeaderTitle,
+    aboutHeaderSubtitle: row.about_header_subtitle || DEFAULT_SETTINGS.aboutHeaderSubtitle,
+    aboutIntroTitle: row.about_intro_title || DEFAULT_SETTINGS.aboutIntroTitle,
+    aboutIntroBody: row.about_intro_body || DEFAULT_SETTINGS.aboutIntroBody,
+    aboutCarwashTitle: row.about_carwash_title || DEFAULT_SETTINGS.aboutCarwashTitle,
+    aboutCarwashDescription: row.about_carwash_description || DEFAULT_SETTINGS.aboutCarwashDescription,
+    aboutShopTitle: row.about_shop_title || DEFAULT_SETTINGS.aboutShopTitle,
+    aboutShopDescription: row.about_shop_description || DEFAULT_SETTINGS.aboutShopDescription,
+    aboutBarberTitle: row.about_barber_title || DEFAULT_SETTINGS.aboutBarberTitle,
+    aboutBarberDescription: row.about_barber_description || DEFAULT_SETTINGS.aboutBarberDescription,
+    aboutHighlights: Array.isArray(row.about_highlights)
+      ? row.about_highlights
+      : DEFAULT_SETTINGS.aboutHighlights,
+  };
+}
+
+export async function getPublicBusinessSettings(): Promise<BusinessSettings> {
+  if (!supabase) return DEFAULT_SETTINGS;
+  const { data, error } = await supabase
+    .from('business_settings')
+    .select(
+      'business_name, whatsapp_number, carwash_whatsapp_number, address, opening_hours, about_header_title, about_header_subtitle, about_intro_title, about_intro_body, about_carwash_title, about_carwash_description, about_shop_title, about_shop_description, about_barber_title, about_barber_description, about_highlights',
+    )
+    .eq('id', 1)
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) return DEFAULT_SETTINGS;
+  return mapBusinessSettings(data as BusinessSettingsRecord);
+}
+
+export async function saveBusinessSettingsToSupabase(settings: BusinessSettings): Promise<void> {
+  await callAdminApi('saveBusinessSettings', { settings });
 }
 
 const DEMO_CARWASH_APPOINTMENT_IDS = new Set(['PAK-CW-2041', 'PAK-CW-2042', 'PAK-CW-2043']);

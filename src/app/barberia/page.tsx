@@ -10,12 +10,13 @@ import {
 } from 'lucide-react';
 import { BARBER_STAFF } from '@/data/mockData';
 import { BarberService, BarberStaff, BookedServiceDetail } from '@/types';
-import { createWhatsAppUrl, formatPrice } from '@/utils/whatsapp';
+import { createWhatsAppUrl, formatPrice, PAKOVA_WHATSAPP_NUMBER } from '@/utils/whatsapp';
 import {
   getStoredBarberServices,
   getStoredBarberStaff,
   saveBarberAppointment,
 } from '@/lib/adminStore';
+import { loadBusinessSettings } from '@/lib/businessSettings';
 import {
   getActiveBarberServices,
   getActiveBarberStaff,
@@ -23,8 +24,15 @@ import {
   isSupabaseConfigured,
 } from '@/lib/supabase';
 import { submitPublicForm } from '@/lib/publicSubmissions';
+import { getBarberOccupiedSlots } from '@/lib/barberAvailability';
 import { TurnstileField } from '@/components/TurnstileField';
-import { getBarberTimeSlots } from '@/utils/booking';
+import {
+  getBarberTimeSlots,
+  getUpcomingBarberDates,
+  isBarberSlotInPast,
+  isBarberSlotOccupied,
+  type BarberOccupiedSlot,
+} from '@/utils/booking';
 
 export default function BarberiaPage() {
   const [services, setServices] = useState<BarberService[]>([]);
@@ -37,7 +45,16 @@ export default function BarberiaPage() {
   const selectedServicePrice = selectedServices.reduce((total, service) => total + service.price, 0);
   const selectedServiceDuration = selectedServices.reduce((total, service) => total + service.durationMinutes, 0);
   const [allowStaffSelection, setAllowStaffSelection] = useState(false);
+  const [barberWhatsapp, setBarberWhatsapp] = useState(PAKOVA_WHATSAPP_NUMBER);
   const canChooseBarber = allowStaffSelection && staffList.length > 1;
+
+  useEffect(() => {
+    void loadBusinessSettings().then((settings) => {
+      if (settings.whatsappNumber) {
+        setBarberWhatsapp(settings.whatsappNumber);
+      }
+    });
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -95,25 +112,55 @@ export default function BarberiaPage() {
         .catch((error) => console.error('Error al cargar ajustes de barbería:', error));
     }
   }, []);
-  const [selectedDate, setSelectedDate] = useState<string>(
-    'Hoy, ' + new Date().toLocaleDateString('es-AR', { weekday: 'short', day: 'numeric', month: 'short' })
-  );
-  const [selectedTime, setSelectedTime] = useState<string>('16:00');
-  
+  const dates = React.useMemo(() => getUpcomingBarberDates(5), []);
+  const times = React.useMemo(() => getBarberTimeSlots(), []);
+
+  const [selectedDateIso, setSelectedDateIso] = useState<string>(() => dates[0]?.isoDate || '');
+  const [selectedTime, setSelectedTime] = useState<string>('');
+  const [occupiedSlots, setOccupiedSlots] = useState<BarberOccupiedSlot[]>([]);
+  const [isLoadingSlots, setIsLoadingSlots] = useState<boolean>(false);
+  const [availabilityError, setAvailabilityError] = useState<string | null>(null);
+
   // Client details
   const [clientName, setClientName] = useState<string>('');
   const [clientPhone, setClientPhone] = useState<string>('');
   const [styleNotes, setStyleNotes] = useState<string>('');
 
-  const dates = [
-    { label: 'Hoy', value: 'Hoy, ' + new Date().toLocaleDateString('es-AR', { day: 'numeric', month: 'short' }) },
-    { label: 'Mañana', value: 'Mañana, 28 Oct' },
-    { label: 'Jueves', value: 'Jueves, 29 Oct' },
-    { label: 'Viernes', value: 'Viernes, 30 Oct' },
-    { label: 'Sábado', value: 'Sábado, 31 Oct' },
-  ];
+  const selectedDateLabel =
+    dates.find((d) => d.isoDate === selectedDateIso)?.label ?? selectedDateIso;
 
-  const times = getBarberTimeSlots();
+  const isSlotUnavailable = useCallback(
+    (time: string) =>
+      isBarberSlotInPast(selectedDateIso, time) ||
+      isBarberSlotOccupied(time, selectedServiceDuration, occupiedSlots),
+    [occupiedSlots, selectedDateIso, selectedServiceDuration],
+  );
+
+  const loadAvailability = useCallback(async () => {
+    if (!selectedDateIso || !barber?.id) return;
+    setIsLoadingSlots(true);
+    setAvailabilityError(null);
+    try {
+      const slots = await getBarberOccupiedSlots(selectedDateIso, barber.id);
+      setOccupiedSlots(slots);
+    } catch (error) {
+      console.error('Error al consultar disponibilidad de barbería:', error);
+      setOccupiedSlots([]);
+      setAvailabilityError('No se pudo verificar los horarios ocupados. Actualizá la página.');
+    } finally {
+      setIsLoadingSlots(false);
+    }
+  }, [barber?.id, selectedDateIso]);
+
+  useEffect(() => {
+    void loadAvailability();
+  }, [loadAvailability]);
+
+  useEffect(() => {
+    if (selectedTime && !isSlotUnavailable(selectedTime)) return;
+    const firstAvailable = times.find((t) => !isSlotUnavailable(t)) ?? '';
+    setSelectedTime(firstAvailable);
+  }, [isSlotUnavailable, selectedTime, times]);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [confirmedId, setConfirmedId] = useState<string | null>(null);
@@ -129,6 +176,10 @@ export default function BarberiaPage() {
       return;
     }
     if (selectedServices.length === 0) return;
+    if (!selectedTime || isSlotUnavailable(selectedTime)) {
+      alert('Elegí un horario disponible antes de confirmar.');
+      return;
+    }
     if (!clientName.trim() || !clientPhone.trim()) {
       alert('Por favor ingresa tu Nombre y Teléfono antes de confirmar por WhatsApp.');
       return;
@@ -140,7 +191,6 @@ export default function BarberiaPage() {
 
     setIsSubmitting(true);
     const appointmentId = `PAK-B-${Math.floor(1000 + Math.random() * 9000)}`;
-    const today = new Date().toISOString().split('T')[0];
 
     let confirmedPrice = selectedServicePrice;
     let confirmedServices: BookedServiceDetail[] = selectedServices.map((service) => ({
@@ -158,11 +208,11 @@ export default function BarberiaPage() {
         service_ids: selectedServices.map((service) => service.id),
         service_details: confirmedServices,
         staff_id: barber.id,
-        appointment_date: today,
+        appointment_date: selectedDateIso,
         appointment_time: selectedTime,
         price: selectedServicePrice,
         status: 'pendiente' as const,
-        notes: `${selectedDate} | Barbero: ${barber.name} | ${styleNotes.trim() || 'Sin notas'}`,
+        notes: `${selectedDateLabel} | Barbero: ${barber.name} | ${styleNotes.trim() || 'Sin notas'}`,
       };
       if (isSupabaseConfigured) {
         const saved = await submitPublicForm<{
@@ -190,6 +240,7 @@ export default function BarberiaPage() {
       }
 
       setConfirmedId(appointmentId);
+      void loadAvailability();
 
       const whatsappMessage = `
 *NUEVO TURNO — PAKOVA BARBER* 💈✂️
@@ -201,7 +252,7 @@ export default function BarberiaPage() {
 ${confirmedServices.map((service) => `  - ${service.name} (${service.durationMinutes} min)`).join('\n')}
 • *Barbero:* ${barber.name}
 
-• *Fecha:* ${selectedDate}
+• *Fecha:* ${selectedDateLabel} (${selectedDateIso})
 • *Horario:* ${selectedTime} hs
 
 • *PRECIO:* ${formatPrice(confirmedPrice)}
@@ -209,12 +260,13 @@ ${styleNotes.trim() ? `• *Estilo / Notas:* ${styleNotes.trim()}\n` : ''}------
 _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Barber y quiero confirmar el sillón._
 `.trim();
 
-      const url = createWhatsAppUrl(whatsappMessage);
+      const url = createWhatsAppUrl(whatsappMessage, barberWhatsapp);
       setConfirmedWhatsAppUrl(url);
       window.open(url, '_blank');
     } catch (err) {
       console.error('Error al registrar turno de barbería:', err);
-      alert('Hubo un inconveniente al registrar el turno, por favor intente nuevamente.');
+      void loadAvailability();
+      alert(err instanceof Error ? err.message : 'Hubo un inconveniente al registrar el turno, por favor intente nuevamente.');
     } finally {
       setIsSubmitting(false);
       if (isSupabaseConfigured) {
@@ -420,16 +472,16 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Barber 
                 <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                   {dates.map((d) => (
                     <button
-                      key={d.value}
+                      key={d.isoDate}
                       type="button"
-                      onClick={() => setSelectedDate(d.value)}
+                      onClick={() => setSelectedDateIso(d.isoDate)}
                       className={`min-h-11 p-2.5 rounded-xl text-xs font-medium border text-center transition-all ${
-                        selectedDate === d.value
+                        selectedDateIso === d.isoDate
                           ? 'bg-[#F5C542] text-[#08090B] border-[#F5C542] font-bold shadow-md'
                           : 'bg-[#08090B]/60 border-white/[0.06] text-gray-300 hover:border-white/20'
                       }`}
                     >
-                      {d.value}
+                      {d.label}
                     </button>
                   ))}
                 </div>
@@ -437,23 +489,68 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Barber 
 
               {/* Time Selection */}
               <div>
-                <span className="text-xs font-semibold text-gray-300 block mb-2">Horarios disponibles:</span>
-                <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
-                  {times.map((t) => (
-                    <button
-                      key={t}
-                      type="button"
-                      onClick={() => setSelectedTime(t)}
-                      className={`min-h-11 py-2 px-2.5 rounded-xl text-xs font-medium border text-center transition-all ${
-                        selectedTime === t
-                          ? 'bg-[#F5C542] text-[#08090B] border-[#F5C542] font-bold shadow-md'
-                          : 'bg-[#08090B]/60 border-white/[0.06] text-gray-300 hover:border-white/20'
-                      }`}
-                    >
-                      {t} hs
-                    </button>
-                  ))}
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                  <span className="text-xs font-semibold text-gray-300">
+                    Horarios {isLoadingSlots ? '(actualizando...)' : 'disponibles'}:
+                  </span>
+                  <div className="flex items-center gap-3 text-[10px] text-gray-400">
+                    <span className="inline-flex items-center gap-1">
+                      <span className="w-2 h-2 rounded-full bg-white/30" /> Disponible
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <span className="w-2 h-2 rounded-full bg-[#F5C542]" /> Elegido
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <span className="w-2 h-2 rounded-full bg-red-400/70" /> Ocupado
+                    </span>
+                  </div>
                 </div>
+                {availabilityError && (
+                  <p role="alert" className="text-xs text-red-300 mb-2">
+                    {availabilityError}
+                  </p>
+                )}
+                <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+                  {times.map((t) => {
+                    const isPast = isBarberSlotInPast(selectedDateIso, t);
+                    const isBooked = isBarberSlotOccupied(t, selectedServiceDuration, occupiedSlots);
+                    const disabled = isPast || isBooked;
+                    return (
+                      <button
+                        key={t}
+                        type="button"
+                        disabled={disabled}
+                        onClick={() => setSelectedTime(t)}
+                        className={`min-h-11 py-2 px-2.5 rounded-xl text-xs font-medium border text-center transition-all flex flex-col items-center justify-center ${
+                          isBooked
+                            ? 'bg-red-950/20 border-red-500/20 text-gray-500 cursor-not-allowed'
+                            : isPast
+                            ? 'bg-white/[0.02] border-white/[0.04] text-gray-600 cursor-not-allowed'
+                            : selectedTime === t
+                            ? 'bg-[#F5C542] text-[#08090B] border-[#F5C542] font-bold shadow-md'
+                            : 'bg-[#08090B]/60 border-white/[0.06] text-gray-300 hover:border-white/20'
+                        }`}
+                      >
+                        <span className={disabled ? 'line-through' : ''}>{t} hs</span>
+                        {isBooked && (
+                          <span className="text-[9px] font-bold uppercase tracking-wider text-red-400">
+                            Ocupado
+                          </span>
+                        )}
+                        {!isBooked && isPast && (
+                          <span className="text-[9px] font-semibold uppercase text-gray-600">
+                            Pasado
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+                {!isLoadingSlots && !selectedTime && (
+                  <p role="status" className="text-xs text-amber-300 mt-2">
+                    No quedan horarios disponibles para este día. Seleccioná otro día para continuar.
+                  </p>
+                )}
               </div>
             </section>
 
@@ -539,7 +636,7 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Barber 
                 <div className="flex justify-between py-1 border-b border-white/[0.05]">
                   <span className="text-gray-400">Fecha y Hora:</span>
                   <span className="font-semibold text-[#F5C542] text-right">
-                    {selectedDate} a las {selectedTime} hs
+                    {selectedDateLabel} {selectedTime ? `a las ${selectedTime} hs` : '(Sin horario)'}
                   </span>
                 </div>
 
@@ -585,7 +682,7 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Barber 
                 onClick={handleBookingSubmit}
                 disabled={
                   isSubmitting ||
-                  (selectedServices.length === 0 && !confirmedWhatsAppUrl) ||
+                  ((!selectedTime || selectedServices.length === 0) && !confirmedWhatsAppUrl) ||
                   (isSupabaseConfigured && !turnstileToken && !confirmedWhatsAppUrl)
                 }
                 className="w-full py-4 px-6 rounded-xl bg-[#F5C542] hover:bg-[#e0b236] disabled:opacity-50 text-[#08090B] font-extrabold text-xs uppercase tracking-wider flex items-center justify-center gap-2.5 transition-all shadow-xl active:scale-95 cursor-pointer"

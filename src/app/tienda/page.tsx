@@ -20,8 +20,9 @@ import {
 } from 'lucide-react';
 import { STORE_PRODUCTS } from '@/data/mockData';
 import { CartItem, Product, ProductVariant } from '@/types';
-import { createWhatsAppUrl, formatPrice } from '@/utils/whatsapp';
+import { createWhatsAppUrl, formatPrice, PAKOVA_WHATSAPP_NUMBER } from '@/utils/whatsapp';
 import { getStoredProducts, saveShopOrder } from '@/lib/adminStore';
+import { loadBusinessSettings } from '@/lib/businessSettings';
 import { getActiveShopProducts, isSupabaseConfigured } from '@/lib/supabase';
 import { submitPublicForm } from '@/lib/publicSubmissions';
 import { TurnstileField } from '@/components/TurnstileField';
@@ -48,6 +49,15 @@ export default function TiendaPage() {
   const [isCartOpen, setIsCartOpen] = useState<boolean>(false);
   const [addedCartKey, setAddedCartKey] = useState<string | null>(null);
   const [detailProduct, setDetailProduct] = useState<Product | null>(null);
+  const [shopWhatsapp, setShopWhatsapp] = useState<string>(PAKOVA_WHATSAPP_NUMBER);
+
+  useEffect(() => {
+    void loadBusinessSettings().then((settings) => {
+      if (settings.whatsappNumber) {
+        setShopWhatsapp(settings.whatsappNumber);
+      }
+    });
+  }, []);
 
   // Load the public catalog from Supabase when configured.
   useEffect(() => {
@@ -286,7 +296,7 @@ ${clientNotes.trim() ? `• *Notas:* ${clientNotes.trim()}\n` : ''}-------------
 _Hola! Acabo de registrar el pedido #${orderId} en la web de Telephone Shop y quiero coordinar el pago/entrega._
 `.trim();
 
-      const url = createWhatsAppUrl(whatsappMessage);
+      const url = createWhatsAppUrl(whatsappMessage, shopWhatsapp);
       setConfirmedWhatsAppUrl(url);
       window.open(url, '_blank');
     } catch (err) {

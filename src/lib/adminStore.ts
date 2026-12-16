@@ -35,21 +35,52 @@ const KEYS = {
 export interface BusinessSettings {
   businessName: string;
   whatsappNumber: string;
+  carwashWhatsappNumber: string;
   address: string;
   openingHours: string;
   instagramCarwash: string;
   instagramBarber: string;
   instagramShop: string;
+  aboutHeaderTitle: string;
+  aboutHeaderSubtitle: string;
+  aboutIntroTitle: string;
+  aboutIntroBody: string;
+  aboutCarwashTitle: string;
+  aboutCarwashDescription: string;
+  aboutShopTitle: string;
+  aboutShopDescription: string;
+  aboutBarberTitle: string;
+  aboutBarberDescription: string;
+  aboutHighlights: string[];
 }
 
 export const DEFAULT_SETTINGS: BusinessSettings = {
   businessName: 'Pakova',
   whatsappNumber: '595972995266',
+  carwashWhatsappNumber: '595973342111',
   address: 'Pilar, Ñeembucú, Paraguay (Ref: Conce Coiffure)',
   openingHours: 'Lunes a Sábados de 08:00 a 20:00 hs',
   instagramCarwash: 'https://www.tiktok.com/@pakova.car.wash',
   instagramBarber: 'https://www.instagram.com/pakova_barber/',
   instagramShop: 'https://www.instagram.com/telephone_.shop/',
+  aboutHeaderTitle: 'Sobre el Concepto Pakova',
+  aboutHeaderSubtitle: 'Tres experiencias de primer nivel en un solo lugar',
+  aboutIntroTitle: 'Una experiencia integral para tu estilo y tu tiempo',
+  aboutIntroBody:
+    'Pakova nace con una premisa simple pero revolucionaria: optimizar el tiempo de una misma persona en un solo lugar premium. Ya no necesitás coordinar días separados para lavar el auto, cortarte el pelo y buscar ese perfume importado o prenda que querías.',
+  aboutCarwashTitle: 'Pakova Car Wash',
+  aboutCarwashDescription:
+    'Tratamientos de detailing, cerámicos y lavado integral con insumos importados.',
+  aboutShopTitle: 'Telephone Shop',
+  aboutShopDescription:
+    'Perfumes de autor 100% originales, streetwear, gorras y accesorios exclusivos.',
+  aboutBarberTitle: 'Pakova Barber',
+  aboutBarberDescription:
+    'Sillones de cuero premium y rituales de afeitado con toallas calientes.',
+  aboutHighlights: [
+    'Sistema de turnos unificado: agendá tu corte mientras lavan tu coche.',
+    'PWA instalable para gestionar todo desde la pantalla de inicio de tu celular.',
+  ],
 };
 
 const DEMO_CARWASH_APPOINTMENT_IDS = new Set(['PAK-CW-2041', 'PAK-CW-2042', 'PAK-CW-2043']);
@@ -385,7 +416,14 @@ export function deleteShopOrderLocal(id: string): ShopOrderRecord[] {
 // CONFIGURACIÓN GENERAL DEL NEGOCIO
 // =============================================================================
 export function getBusinessSettings(): BusinessSettings {
-  const settings = readStorage<BusinessSettings>(KEYS.SETTINGS, DEFAULT_SETTINGS);
+  const stored = readStorage<Partial<BusinessSettings>>(KEYS.SETTINGS, DEFAULT_SETTINGS);
+  const settings: BusinessSettings = {
+    ...DEFAULT_SETTINGS,
+    ...stored,
+    aboutHighlights: Array.isArray(stored.aboutHighlights)
+      ? stored.aboutHighlights
+      : DEFAULT_SETTINGS.aboutHighlights,
+  };
   if (settings.whatsappNumber === '595983000000') {
     const updatedSettings = { ...settings, whatsappNumber: DEFAULT_SETTINGS.whatsappNumber };
     writeStorage(KEYS.SETTINGS, updatedSettings);

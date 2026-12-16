@@ -1,8 +1,10 @@
 ﻿'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { X, MapPin, Clock, Phone, CheckCircle } from 'lucide-react';
-import { createWhatsAppUrl } from '@/utils/whatsapp';
+import { createWhatsAppUrl, formatWhatsAppDisplay } from '@/utils/whatsapp';
+import { DEFAULT_SETTINGS, type BusinessSettings } from '@/lib/adminStore';
+import { loadBusinessSettings } from '@/lib/businessSettings';
 
 interface AboutModalProps {
   isOpen: boolean;
@@ -11,6 +13,24 @@ interface AboutModalProps {
 }
 
 export const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose, type }) => {
+  const [settings, setSettings] = useState<BusinessSettings>(DEFAULT_SETTINGS);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let active = true;
+    const refresh = () => {
+      void loadBusinessSettings().then((loaded) => {
+        if (active) setSettings(loaded);
+      });
+    };
+    refresh();
+    window.addEventListener('pakova_storage_update', refresh);
+    return () => {
+      active = false;
+      window.removeEventListener('pakova_storage_update', refresh);
+    };
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
   return (
@@ -27,10 +47,12 @@ export const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose, type })
             </div>
             <div>
               <h3 className="text-lg font-bold text-white font-display">
-                {type === 'about' ? 'Sobre el Concepto Pakova' : 'Contacto y Ubicación'}
+                {type === 'about' ? settings.aboutHeaderTitle : 'Contacto y Ubicación'}
               </h3>
               <p className="text-xs text-gray-400">
-                {type === 'about' ? 'Tres experiencias de primer nivel en un solo lugar' : 'Te esperamos de Lunes a Sábados'}
+                {type === 'about'
+                  ? settings.aboutHeaderSubtitle
+                  : settings.openingHours}
               </p>
             </div>
           </div>
@@ -47,43 +69,49 @@ export const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose, type })
           {type === 'about' ? (
             <>
               <div className="p-4 rounded-2xl bg-white/[0.02] border border-white/5">
-                <h4 className="font-bold text-white text-base mb-2">Una experiencia integral para tu estilo y tu tiempo</h4>
-                <p className="text-xs text-gray-300 leading-relaxed">
-                  Pakova nace con una premisa simple pero revolucionaria: <strong>optimizar el tiempo de una misma persona en un solo lugar premium</strong>. Ya no necesitás coordinar días separados para lavar el auto, cortarte el pelo y buscar ese perfume importado o prenda que querías.
+                <h4 className="font-bold text-white text-base mb-2">{settings.aboutIntroTitle}</h4>
+                <p className="text-xs text-gray-300 leading-relaxed whitespace-pre-line">
+                  {settings.aboutIntroBody}
                 </p>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="p-3.5 rounded-xl bg-cyan-950/20 border border-cyan-500/30">
-                  <span className="text-cyan-400 font-bold text-xs block mb-1">Pakova Car Wash</span>
+                  <span className="text-cyan-400 font-bold text-xs block mb-1">
+                    {settings.aboutCarwashTitle}
+                  </span>
                   <p className="text-[11px] text-gray-400">
-                    Tratamientos de detailing, cerámicos y lavado integral con insumos importados.
+                    {settings.aboutCarwashDescription}
                   </p>
                 </div>
                 <div className="p-3.5 rounded-xl bg-rose-950/20 border border-rose-500/30">
-                  <span className="text-rose-400 font-bold text-xs block mb-1">Telephone Shop</span>
+                  <span className="text-rose-400 font-bold text-xs block mb-1">
+                    {settings.aboutShopTitle}
+                  </span>
                   <p className="text-[11px] text-gray-400">
-                    Perfumes de autor 100% originales, streetwear, gorras y accesorios exclusivos.
+                    {settings.aboutShopDescription}
                   </p>
                 </div>
                 <div className="p-3.5 rounded-xl bg-amber-950/20 border border-amber-500/30">
-                  <span className="text-amber-400 font-bold text-xs block mb-1">Pakova Barber</span>
+                  <span className="text-amber-400 font-bold text-xs block mb-1">
+                    {settings.aboutBarberTitle}
+                  </span>
                   <p className="text-[11px] text-gray-400">
-                    Sillones de cuero premium y rituales de afeitado con toallas calientes.
+                    {settings.aboutBarberDescription}
                   </p>
                 </div>
               </div>
 
-              <div className="space-y-2 text-xs">
-                <div className="flex items-center gap-2 text-gray-300">
-                  <CheckCircle className="icon-sm text-emerald-400 shrink-0" />
-                  <span>Sistema de turnos unificado: agendá tu corte mientras lavan tu coche.</span>
+              {settings.aboutHighlights.length > 0 && (
+                <div className="space-y-2 text-xs">
+                  {settings.aboutHighlights.map((highlight, idx) => (
+                    <div key={idx} className="flex items-center gap-2 text-gray-300">
+                      <CheckCircle className="icon-sm text-emerald-400 shrink-0" />
+                      <span>{highlight}</span>
+                    </div>
+                  ))}
                 </div>
-                <div className="flex items-center gap-2 text-gray-300">
-                  <CheckCircle className="icon-sm text-emerald-400 shrink-0" />
-                  <span>PWA instalable para gestionar todo desde la pantalla de inicio de tu celular.</span>
-                </div>
-              </div>
+              )}
             </>
           ) : (
             <>
@@ -92,7 +120,7 @@ export const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose, type })
                   <MapPin className="icon-md text-cyan-400 shrink-0 mt-0.5" />
                   <div>
                     <h5 className="font-bold text-white text-xs">Dirección y Predio</h5>
-                    <p className="text-xs text-gray-400 mt-0.5">Av. Principal 1420 (Complejo Pakova)</p>
+                    <p className="text-xs text-gray-400 mt-0.5">{settings.address}</p>
                     <span className="text-[11px] text-gray-500">Estacionamiento exclusivo para clientes.</span>
                   </div>
                 </div>
@@ -101,33 +129,73 @@ export const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose, type })
                   <Clock className="icon-md text-amber-400 shrink-0 mt-0.5" />
                   <div>
                     <h5 className="font-bold text-white text-xs">Horarios de Atención</h5>
-                    <p className="text-xs text-gray-400 mt-0.5">Lunes a Sábados: 08:30 a 20:30 hs</p>
+                    <p className="text-xs text-gray-400 mt-0.5">{settings.openingHours}</p>
                     <span className="text-[11px] text-gray-500">Domingos y feriados: Cerrado.</span>
                   </div>
                 </div>
 
                 <div className="flex items-start gap-3 p-3.5 rounded-xl bg-white/[0.02] border border-white/5">
                   <Phone className="icon-md text-emerald-400 shrink-0 mt-0.5" />
-                  <div>
+                  <div className="space-y-1.5">
                     <h5 className="font-bold text-white text-xs">Atención Telefónica & WhatsApp</h5>
-                    <p className="text-xs text-gray-400 mt-0.5">+595 972 995 266</p>
-                    <span className="text-[11px] text-gray-500">Respuestas en menos de 10 minutos en horario comercial.</span>
+                    <p className="text-xs text-gray-300">
+                      <span className="text-gray-400">Barbería & Tienda:</span>{' '}
+                      <strong className="text-white font-mono">
+                        {formatWhatsAppDisplay(settings.whatsappNumber)}
+                      </strong>
+                    </p>
+                    <p className="text-xs text-gray-300">
+                      <span className="text-cyan-400 font-semibold">Car Wash:</span>{' '}
+                      <strong className="text-white font-mono">
+                        {formatWhatsAppDisplay(settings.carwashWhatsappNumber)}
+                      </strong>
+                    </p>
+                    <span className="text-[11px] text-gray-500 block">
+                      Respuestas en menos de 10 minutos en horario comercial.
+                    </span>
                   </div>
                 </div>
               </div>
 
-              <div className="p-4 rounded-xl bg-emerald-950/20 border border-emerald-500/30 flex items-center justify-between">
-                <div>
-                  <span className="font-bold text-white text-xs block">¿Querés hacer una consulta directa?</span>
-                  <span className="text-[11px] text-gray-400">Escribinos a nuestro WhatsApp comercial.</span>
-                </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <a
-                  href={createWhatsAppUrl('Hola Pakova! Quisiera hacer una consulta.')}
+                  href={createWhatsAppUrl(
+                    'Hola Pakova! Quisiera hacer una consulta.',
+                    settings.whatsappNumber,
+                  )}
                   target="_blank"
                   rel="noreferrer"
-                  className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs"
+                  className="p-3.5 rounded-xl bg-emerald-950/20 border border-emerald-500/30 hover:border-emerald-400 flex items-center justify-between transition-all"
                 >
-                  Abrir Chat
+                  <div>
+                    <span className="font-bold text-white text-xs block">Barbería & Tienda</span>
+                    <span className="text-[11px] text-gray-400 font-mono">
+                      {formatWhatsAppDisplay(settings.whatsappNumber)}
+                    </span>
+                  </div>
+                  <span className="px-3 py-1.5 rounded-lg bg-emerald-500 text-black font-bold text-xs">
+                    Chat
+                  </span>
+                </a>
+
+                <a
+                  href={createWhatsAppUrl(
+                    'Hola Pakova Car Wash! Quisiera hacer una consulta.',
+                    settings.carwashWhatsappNumber,
+                  )}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="p-3.5 rounded-xl bg-cyan-950/20 border border-cyan-500/30 hover:border-cyan-400 flex items-center justify-between transition-all"
+                >
+                  <div>
+                    <span className="font-bold text-white text-xs block">Pakova Car Wash</span>
+                    <span className="text-[11px] text-gray-400 font-mono">
+                      {formatWhatsAppDisplay(settings.carwashWhatsappNumber)}
+                    </span>
+                  </div>
+                  <span className="px-3 py-1.5 rounded-lg bg-[#20BFFF] text-black font-bold text-xs">
+                    Chat
+                  </span>
                 </a>
               </div>
             </>
@@ -148,4 +216,3 @@ export const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose, type })
     </div>
   );
 };
-

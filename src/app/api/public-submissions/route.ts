@@ -9,7 +9,12 @@ import type {
   ShopOrderRecord,
 } from '@/lib/supabase';
 import type { BookedServiceDetail, CarwashExtra, ProductVariant } from '@/types';
-import { getBarberTimeSlots } from '@/utils/booking';
+import {
+  getAsuncionIsoDate,
+  getBarberTimeSlots,
+  isBarberSlotOccupied,
+  type BarberOccupiedSlot,
+} from '@/utils/booking';
 
 export const runtime = 'nodejs';
 
@@ -128,6 +133,7 @@ function validateBarberia(data: unknown): BarberAppointmentRecord | null {
     !serviceIds ||
     !isText(data.staff_id, 1, 80) ||
     !isDate(data.appointment_date) ||
+    data.appointment_date < getAsuncionIsoDate() ||
     !isTime(data.appointment_time) ||
     !getBarberTimeSlots().includes(data.appointment_time) ||
     !isOptionalText(data.notes, 1000)
@@ -237,6 +243,7 @@ function validateSubmission(submission: SubmissionBody): ValidatedSubmission | n
 
 interface PricingResult {
   valid: boolean;
+  conflict?: string;
   carwashExtras: CarwashExtra[];
   bookedServices: BookedServiceDetail[];
 }
@@ -374,6 +381,39 @@ async function applyServerPricing(
     const pricedServices = bookedServices;
     const price = pricedServices.reduce((sum, service) => sum + service.price, 0);
     if (!isAmount(price)) return { valid: false, carwashExtras: [], bookedServices: [] };
+
+    const requestedDuration = pricedServices.reduce((sum, service) => sum + service.durationMinutes, 0);
+    const { data: activeAppointments, error: availabilityError } = await client
+      .from('barber_appointments')
+      .select('appointment_time, service_details')
+      .eq('appointment_date', submission.record.appointment_date)
+      .eq('staff_id', submission.record.staff_id)
+      .in('status', ['pendiente', 'confirmado', 'en_atencion']);
+    if (availabilityError) throw availabilityError;
+
+    const occupiedSlots: BarberOccupiedSlot[] = (activeAppointments || []).map((row) => {
+      const details = Array.isArray(row.service_details) ? row.service_details : [];
+      const durationMinutes = details.reduce((sum, entry) => {
+        if (isRecord(entry) && typeof entry.durationMinutes === 'number' && entry.durationMinutes > 0) {
+          return sum + entry.durationMinutes;
+        }
+        return sum;
+      }, 0) || 45;
+      return {
+        time: String(row.appointment_time),
+        durationMinutes,
+      };
+    });
+
+    if (isBarberSlotOccupied(submission.record.appointment_time, requestedDuration, occupiedSlots)) {
+      return {
+        valid: false,
+        conflict: 'Ese horario ya fue reservado para ese barbero. Elegí otro horario disponible.',
+        carwashExtras: [],
+        bookedServices: [],
+      };
+    }
+
     submission.record.price = price;
     submission.record.service_details = pricedServices;
     return { valid: true, carwashExtras: [], bookedServices: pricedServices };
@@ -637,8 +677,12 @@ export async function POST(request: Request) {
     pricing = await applyServerPricing(adminClient, validated);
     if (!pricing.valid) {
       return NextResponse.json(
-        { error: 'Un producto o servicio ya no está disponible. Actualiza la página e inténtalo de nuevo.' },
-        { status: 400 },
+        {
+          error:
+            pricing.conflict ||
+            'Un producto o servicio ya no está disponible. Actualiza la página e inténtalo de nuevo.',
+        },
+        { status: pricing.conflict ? 409 : 400 },
       );
     }
   } catch (error) {

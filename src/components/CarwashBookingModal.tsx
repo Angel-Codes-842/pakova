@@ -4,8 +4,9 @@ import React, { useState } from 'react';
 import { X, Car, ShieldCheck, CheckCircle2, ChevronRight, Phone, Sparkles, Droplets } from 'lucide-react';
 import { CARWASH_SERVICES, VEHICLE_TYPES } from '@/data/mockData';
 import { CarwashService, VehicleType, BookingAppointment } from '@/types';
-import { createWhatsAppUrl, formatPrice } from '@/utils/whatsapp';
+import { createWhatsAppUrl, formatPrice, PAKOVA_CARWASH_WHATSAPP_NUMBER } from '@/utils/whatsapp';
 import { getStoredCarwashServices } from '@/lib/adminStore';
+import { loadBusinessSettings } from '@/lib/businessSettings';
 import { getActiveCarwashServices, isSupabaseConfigured } from '@/lib/supabase';
 
 interface CarwashBookingModalProps {
@@ -31,6 +32,16 @@ export const CarwashBookingModal: React.FC<CarwashBookingModalProps> = ({
   const [vehicleModel, setVehicleModel] = useState<string>('');
   const [vehiclePlate, setVehiclePlate] = useState<string>('');
   const [confirmedBooking, setConfirmedBooking] = useState<BookingAppointment | null>(null);
+  const [carwashWhatsapp, setCarwashWhatsapp] = useState(PAKOVA_CARWASH_WHATSAPP_NUMBER);
+
+  React.useEffect(() => {
+    if (!isOpen) return;
+    void loadBusinessSettings().then((settings) => {
+      if (settings.carwashWhatsappNumber) {
+        setCarwashWhatsapp(settings.carwashWhatsappNumber);
+      }
+    });
+  }, [isOpen]);
 
   React.useEffect(() => {
     if (!isOpen) return;
@@ -175,7 +186,8 @@ export const CarwashBookingModal: React.FC<CarwashBookingModalProps> = ({
               <div className="flex flex-col sm:flex-row gap-3 w-full max-w-md">
                 <a
                   href={createWhatsAppUrl(
-                    `Hola Pakova Car Wash! Tengo la reserva ${confirmedBooking.id} para ${confirmedBooking.serviceName} el ${confirmedBooking.date}. Quisiera coordinar el horario.`
+                    `Hola Pakova Car Wash! Tengo la reserva ${confirmedBooking.id} para ${confirmedBooking.serviceName} el ${confirmedBooking.date}. Quisiera coordinar el horario.`,
+                    carwashWhatsapp,
                   )}
                   target="_blank"
                   rel="noreferrer"

@@ -15,6 +15,7 @@ import type {
   ProductSpec,
   ProductVariant,
 } from '@/types';
+import type { BusinessSettings } from '@/lib/adminStore';
 
 export const runtime = 'nodejs';
 
@@ -255,6 +256,32 @@ function validShopOrderItems(value: unknown): value is Omit<ShopOrderItemRecord,
         isAmount(item.unit_price) &&
         isAmount(item.subtotal),
     )
+  );
+}
+
+function validBusinessSettings(value: unknown): value is BusinessSettings {
+  return (
+    isRecord(value) &&
+    isText(value.businessName, 1, 120) &&
+    isText(value.whatsappNumber, 6, 32) &&
+    /^[+0-9().\-\s]+$/.test(value.whatsappNumber) &&
+    isText(value.carwashWhatsappNumber, 6, 32) &&
+    /^[+0-9().\-\s]+$/.test(value.carwashWhatsappNumber) &&
+    isText(value.address, 1, 300) &&
+    isText(value.openingHours, 1, 200) &&
+    isText(value.aboutHeaderTitle, 1, 160) &&
+    isText(value.aboutHeaderSubtitle, 1, 240) &&
+    isText(value.aboutIntroTitle, 1, 200) &&
+    isText(value.aboutIntroBody, 1, 2000) &&
+    isText(value.aboutCarwashTitle, 1, 120) &&
+    isText(value.aboutCarwashDescription, 1, 500) &&
+    isText(value.aboutShopTitle, 1, 120) &&
+    isText(value.aboutShopDescription, 1, 500) &&
+    isText(value.aboutBarberTitle, 1, 120) &&
+    isText(value.aboutBarberDescription, 1, 500) &&
+    Array.isArray(value.aboutHighlights) &&
+    value.aboutHighlights.length <= 10 &&
+    value.aboutHighlights.every((item) => isText(item, 1, 300))
   );
 }
 
@@ -662,6 +689,34 @@ export async function POST(request: Request) {
           { data: { success: true, data: { ...order, created_at: new Date().toISOString(), items: orderItems } } },
           { status: 201, headers: { 'Cache-Control': 'no-store' } },
         );
+      }
+      case 'saveBusinessSettings': {
+        const settings = input('settings');
+        if (!validBusinessSettings(settings)) {
+          return invalidRequest('Los ajustes del negocio no son válidos.');
+        }
+        const { error } = await client.from('business_settings').upsert({
+          id: 1,
+          business_name: settings.businessName.trim(),
+          whatsapp_number: settings.whatsappNumber.trim(),
+          carwash_whatsapp_number: settings.carwashWhatsappNumber.trim(),
+          address: settings.address.trim(),
+          opening_hours: settings.openingHours.trim(),
+          about_header_title: settings.aboutHeaderTitle.trim(),
+          about_header_subtitle: settings.aboutHeaderSubtitle.trim(),
+          about_intro_title: settings.aboutIntroTitle.trim(),
+          about_intro_body: settings.aboutIntroBody.trim(),
+          about_carwash_title: settings.aboutCarwashTitle.trim(),
+          about_carwash_description: settings.aboutCarwashDescription.trim(),
+          about_shop_title: settings.aboutShopTitle.trim(),
+          about_shop_description: settings.aboutShopDescription.trim(),
+          about_barber_title: settings.aboutBarberTitle.trim(),
+          about_barber_description: settings.aboutBarberDescription.trim(),
+          about_highlights: settings.aboutHighlights.map((item) => item.trim()),
+          updated_at: new Date().toISOString(),
+        });
+        if (error) return databaseFailure('Could not save business settings:', error);
+        return NextResponse.json({ data: true }, { headers: { 'Cache-Control': 'no-store' } });
       }
       default:
         return invalidRequest('La operación solicitada no existe.', 404);

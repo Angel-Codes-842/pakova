@@ -1,9 +1,10 @@
 ﻿'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { X, Trash2, ShoppingBag, Plus, Minus, ArrowRight, CheckCircle2, Phone } from 'lucide-react';
 import { CartItem } from '@/types';
-import { createWhatsAppUrl, formatPrice } from '@/utils/whatsapp';
+import { createWhatsAppUrl, formatPrice, PAKOVA_WHATSAPP_NUMBER } from '@/utils/whatsapp';
+import { loadBusinessSettings } from '@/lib/businessSettings';
 import {
   getCartItemDisplayLabel,
   getCartItemKey,
@@ -32,6 +33,16 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   const [clientPhone, setClientPhone] = useState('');
   const [address, setAddress] = useState('');
   const [isOrdered, setIsOrdered] = useState(false);
+  const [shopWhatsapp, setShopWhatsapp] = useState<string>(PAKOVA_WHATSAPP_NUMBER);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    void loadBusinessSettings().then((settings) => {
+      if (settings.whatsappNumber) {
+        setShopWhatsapp(settings.whatsappNumber);
+      }
+    });
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -103,7 +114,8 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 <div className="space-y-3">
                   <a
                     href={createWhatsAppUrl(
-                      `Hola Telephone Shop! Hice un pedido de ${items.length} productos por ${formatPrice(total)} a nombre de ${clientName}.`
+                      `Hola Telephone Shop! Hice un pedido de ${items.length} productos por ${formatPrice(total)} a nombre de ${clientName}.`,
+                      shopWhatsapp,
                     )}
                     target="_blank"
                     rel="noreferrer"

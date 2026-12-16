@@ -1,12 +1,20 @@
 ﻿'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { X, Scissors, CheckCircle2, ChevronRight, Phone } from 'lucide-react';
 import { BARBER_SERVICES, BARBER_STAFF } from '@/data/mockData';
 import { BarberService, BarberStaff, BookingAppointment } from '@/types';
-import { createWhatsAppUrl, formatPrice } from '@/utils/whatsapp';
+import { createWhatsAppUrl, formatPrice, PAKOVA_WHATSAPP_NUMBER } from '@/utils/whatsapp';
 import { getStoredBarberServices } from '@/lib/adminStore';
-import { getBarberTimeSlots } from '@/utils/booking';
+import { loadBusinessSettings } from '@/lib/businessSettings';
+import { getBarberOccupiedSlots } from '@/lib/barberAvailability';
+import {
+  getBarberTimeSlots,
+  getUpcomingBarberDates,
+  isBarberSlotInPast,
+  isBarberSlotOccupied,
+  type BarberOccupiedSlot,
+} from '@/utils/booking';
 import {
   getActiveBarberServices,
   getActiveBarberStaff,
@@ -33,11 +41,42 @@ export const BarberBookingModal: React.FC<BarberBookingModalProps> = ({
   const [staffList, setStaffList] = useState<BarberStaff[]>(BARBER_STAFF);
   const [selectedStaff, setSelectedStaff] = useState<BarberStaff>(BARBER_STAFF[0]);
   const [allowStaffSelection, setAllowStaffSelection] = useState(false);
-  const [selectedDate, setSelectedDate] = useState<string>('Hoy, ' + new Date().toLocaleDateString('es-AR', { weekday: 'short', day: 'numeric', month: 'short' }));
-  const [selectedTime, setSelectedTime] = useState<string>('15:00');
+  const dates = useMemo(() => getUpcomingBarberDates(5), []);
+  const times = useMemo(() => getBarberTimeSlots(), []);
+
+  const [selectedDateIso, setSelectedDateIso] = useState<string>(() => dates[0]?.isoDate || '');
+  const [selectedTime, setSelectedTime] = useState<string>('');
+  const [occupiedSlots, setOccupiedSlots] = useState<BarberOccupiedSlot[]>([]);
+  const [isLoadingSlots, setIsLoadingSlots] = useState<boolean>(false);
   const [clientName, setClientName] = useState<string>('');
   const [clientPhone, setClientPhone] = useState<string>('');
   const [confirmedBooking, setConfirmedBooking] = useState<BookingAppointment | null>(null);
+  const [barberWhatsapp, setBarberWhatsapp] = useState<string>(PAKOVA_WHATSAPP_NUMBER);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    void loadBusinessSettings().then((settings) => {
+      if (settings.whatsappNumber) {
+        setBarberWhatsapp(settings.whatsappNumber);
+      }
+    });
+  }, [isOpen]);
+
+  const selectedDateLabel =
+    dates.find((d) => d.isoDate === selectedDateIso)?.label ?? selectedDateIso;
+
+  const selectedServicesPrice = selectedServices.reduce((total, service) => total + service.price, 0);
+  const selectedServicesDuration = selectedServices.reduce(
+    (total, service) => total + service.durationMinutes,
+    0,
+  );
+
+  const isSlotUnavailable = useCallback(
+    (time: string) =>
+      isBarberSlotInPast(selectedDateIso, time) ||
+      isBarberSlotOccupied(time, selectedServicesDuration, occupiedSlots),
+    [occupiedSlots, selectedDateIso, selectedServicesDuration],
+  );
 
   const showStaffSelection = allowStaffSelection && staffList.length > 1;
   const dateStep = showStaffSelection ? 3 : 2;
@@ -90,26 +129,37 @@ export const BarberBookingModal: React.FC<BarberBookingModalProps> = ({
       .catch((error) => console.error('Error al cargar ajustes de barbería:', error));
   }, [isOpen]);
 
+  useEffect(() => {
+    if (!isOpen || !selectedDateIso || !selectedStaff?.id) return;
+    let active = true;
+    setIsLoadingSlots(true);
+    void getBarberOccupiedSlots(selectedDateIso, selectedStaff.id)
+      .then((slots) => {
+        if (active) setOccupiedSlots(slots);
+      })
+      .catch((error) => {
+        console.error('Error al cargar disponibilidad en modal:', error);
+        if (active) setOccupiedSlots([]);
+      })
+      .finally(() => {
+        if (active) setIsLoadingSlots(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isOpen, selectedDateIso, selectedStaff?.id]);
+
+  useEffect(() => {
+    if (selectedTime && !isSlotUnavailable(selectedTime)) return;
+    const firstAvailable = times.find((t) => !isSlotUnavailable(t)) ?? '';
+    setSelectedTime(firstAvailable);
+  }, [isSlotUnavailable, selectedTime, times]);
+
   if (!isOpen) return null;
-
-  const dates = [
-    { label: 'Hoy', value: 'Hoy, 27 Oct' },
-    { label: 'Mañana', value: 'Mañana, 28 Oct' },
-    { label: 'Jueves', value: 'Jueves, 29 Oct' },
-    { label: 'Viernes', value: 'Viernes, 30 Oct' },
-    { label: 'Sábado', value: 'Sábado, 31 Oct' },
-  ];
-
-  const times = getBarberTimeSlots();
-  const selectedServicesPrice = selectedServices.reduce((total, service) => total + service.price, 0);
-  const selectedServicesDuration = selectedServices.reduce(
-    (total, service) => total + service.durationMinutes,
-    0,
-  );
 
   const handleConfirm = (e: React.FormEvent) => {
     e.preventDefault();
-    if (selectedServices.length === 0 || !clientName || !clientPhone) return;
+    if (selectedServices.length === 0 || !selectedTime || !clientName || !clientPhone) return;
 
     const newBooking: BookingAppointment = {
       id: 'PAK-B-' + Math.floor(1000 + Math.random() * 9000),
@@ -118,7 +168,7 @@ export const BarberBookingModal: React.FC<BarberBookingModalProps> = ({
       staffName: selectedStaff.name,
       clientName,
       clientPhone,
-      date: selectedDate,
+      date: selectedDateLabel,
       time: selectedTime,
       price: selectedServicesPrice,
       status: 'confirmado',
@@ -196,7 +246,8 @@ export const BarberBookingModal: React.FC<BarberBookingModalProps> = ({
               <div className="flex flex-col sm:flex-row gap-3 w-full max-w-md">
                 <a
                   href={createWhatsAppUrl(
-                    `Hola Pakova! Acabo de agendar mi turno ${confirmedBooking.id} para ${confirmedBooking.serviceName} el ${confirmedBooking.date} a las ${confirmedBooking.time} hs.`
+                    `Hola Pakova! Acabo de agendar mi turno ${confirmedBooking.id} para ${confirmedBooking.serviceName} el ${confirmedBooking.date} a las ${confirmedBooking.time} hs.`,
+                    barberWhatsapp,
                   )}
                   target="_blank"
                   rel="noreferrer"
@@ -361,38 +412,60 @@ export const BarberBookingModal: React.FC<BarberBookingModalProps> = ({
                     <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                       {dates.map((d) => (
                         <button
-                          key={d.value}
+                          key={d.isoDate}
                           type="button"
-                          onClick={() => setSelectedDate(d.value)}
+                          onClick={() => setSelectedDateIso(d.isoDate)}
                           className={`p-2.5 rounded-xl text-xs font-semibold border transition-all text-center ${
-                            selectedDate === d.value
+                            selectedDateIso === d.isoDate
                               ? 'bg-amber-500 text-black border-amber-400 shadow-md shadow-amber-500/30 font-bold'
                               : 'bg-white/[0.02] border-white/10 text-gray-300 hover:border-white/30'
                           }`}
                         >
-                          {d.value}
+                          {d.label}
                         </button>
                       ))}
                     </div>
                   </div>
 
                   <div>
-                    <h4 className="text-sm font-semibold text-gray-200 mb-2.5">2. Selecciona el Horario Disponible:</h4>
+                    <h4 className="text-sm font-semibold text-gray-200 mb-2.5">
+                      2. Selecciona el Horario {isLoadingSlots ? '(verificando...)' : 'Disponible'}:
+                    </h4>
                     <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
-                      {times.map((t) => (
-                        <button
-                          key={t}
-                          type="button"
-                          onClick={() => setSelectedTime(t)}
-                          className={`py-2 px-3 rounded-xl text-xs font-semibold border transition-all text-center ${
-                            selectedTime === t
-                              ? 'bg-amber-500 text-black border-amber-400 font-bold shadow-md shadow-amber-500/30'
-                              : 'bg-white/[0.02] border-white/10 text-gray-300 hover:border-white/30'
-                          }`}
-                        >
-                          {t} hs
-                        </button>
-                      ))}
+                      {times.map((t) => {
+                        const isPast = isBarberSlotInPast(selectedDateIso, t);
+                        const isBooked = isBarberSlotOccupied(t, selectedServicesDuration, occupiedSlots);
+                        const disabled = isPast || isBooked;
+                        return (
+                          <button
+                            key={t}
+                            type="button"
+                            disabled={disabled}
+                            onClick={() => setSelectedTime(t)}
+                            className={`py-2 px-3 rounded-xl text-xs font-semibold border transition-all text-center flex flex-col items-center justify-center ${
+                              isBooked
+                                ? 'bg-red-950/20 border-red-500/20 text-gray-500 cursor-not-allowed'
+                                : isPast
+                                ? 'bg-white/[0.02] border-white/5 text-gray-600 cursor-not-allowed'
+                                : selectedTime === t
+                                ? 'bg-amber-500 text-black border-amber-400 font-bold shadow-md shadow-amber-500/30'
+                                : 'bg-white/[0.02] border-white/10 text-gray-300 hover:border-white/30'
+                            }`}
+                          >
+                            <span className={disabled ? 'line-through' : ''}>{t} hs</span>
+                            {isBooked && (
+                              <span className="text-[9px] font-bold uppercase text-red-400">
+                                Ocupado
+                              </span>
+                            )}
+                            {!isBooked && isPast && (
+                              <span className="text-[9px] font-semibold uppercase text-gray-600">
+                                Pasado
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
 
@@ -404,8 +477,9 @@ export const BarberBookingModal: React.FC<BarberBookingModalProps> = ({
                       Atrás
                     </button>
                     <button
+                      disabled={!selectedTime}
                       onClick={() => setStep(detailsStep)}
-                      className="px-6 py-2.5 rounded-xl bg-amber-400 text-black font-bold text-xs uppercase tracking-wider hover:bg-amber-300 transition-all shadow-md shadow-amber-500/20"
+                      className="px-6 py-2.5 rounded-xl bg-amber-400 disabled:opacity-50 text-black font-bold text-xs uppercase tracking-wider hover:bg-amber-300 transition-all shadow-md shadow-amber-500/20"
                     >
                       Continuar a Tus Datos
                     </button>
@@ -417,7 +491,7 @@ export const BarberBookingModal: React.FC<BarberBookingModalProps> = ({
               {step === detailsStep && (
                 <form onSubmit={handleConfirm} className="space-y-4">
                   <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200">
-                    Resumen: <strong>{selectedServices.map((service) => service.name).join(', ')}</strong> con <strong>{selectedStaff.name}</strong> el <strong>{selectedDate} a las {selectedTime} hs</strong> · {selectedServicesDuration} min · {formatPrice(selectedServicesPrice)}
+                    Resumen: <strong>{selectedServices.map((service) => service.name).join(', ')}</strong> con <strong>{selectedStaff.name}</strong> el <strong>{selectedDateLabel} a las {selectedTime} hs</strong> · {selectedServicesDuration} min · {formatPrice(selectedServicesPrice)}
                   </div>
 
                   <div>

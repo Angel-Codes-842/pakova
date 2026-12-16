@@ -16,12 +16,13 @@ import {
 } from 'lucide-react';
 import { VEHICLE_TYPES } from '@/data/mockData';
 import { BookedServiceDetail, CarwashExtra, CarwashService, VehicleType } from '@/types';
-import { createWhatsAppUrl, formatPrice } from '@/utils/whatsapp';
+import { createWhatsAppUrl, formatPrice, PAKOVA_CARWASH_WHATSAPP_NUMBER } from '@/utils/whatsapp';
 import {
   getStoredCarwashExtras,
   getStoredCarwashServices,
   saveCarwashAppointment,
 } from '@/lib/adminStore';
+import { loadBusinessSettings } from '@/lib/businessSettings';
 import {
   getActiveCarwashExtras,
   getActiveCarwashServices,
@@ -39,7 +40,16 @@ export default function CarwashPage() {
   const [extrasError, setExtrasError] = useState(false);
   const [selectedVehicle, setSelectedVehicle] = useState<VehicleType>(VEHICLE_TYPES[0]);
   const [selectedServices, setSelectedServices] = useState<CarwashService[]>([]);
+  const [carwashWhatsapp, setCarwashWhatsapp] = useState(PAKOVA_CARWASH_WHATSAPP_NUMBER);
   const activeService = selectedServices[0] ?? null;
+
+  useEffect(() => {
+    void loadBusinessSettings().then((settings) => {
+      if (settings.carwashWhatsappNumber) {
+        setCarwashWhatsapp(settings.carwashWhatsappNumber);
+      }
+    });
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -263,7 +273,7 @@ ${notes.trim() ? `• *Notas:* ${notes.trim()}\n` : ''}-------------------------
 _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Car Wash y quiero confirmarlo._
 `.trim();
 
-      const url = createWhatsAppUrl(whatsappMessage);
+      const url = createWhatsAppUrl(whatsappMessage, carwashWhatsapp);
       setConfirmedWhatsAppUrl(url);
       window.open(url, '_blank');
     } catch (err) {

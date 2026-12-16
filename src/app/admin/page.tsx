@@ -95,6 +95,8 @@ import {
   getShopProducts,
   saveShopProductToSupabase,
   deleteShopProductFromSupabase,
+  getPublicBusinessSettings,
+  saveBusinessSettingsToSupabase,
 } from '@/lib/supabase';
 import { Product, CarwashExtra, CarwashService, BarberService, BarberStaff } from '@/types';
 import { formatPrice } from '@/utils/whatsapp';
@@ -182,8 +184,9 @@ export default function AdminDashboardPage() {
         getShopOrders(),
         getActiveBarberStaff(),
         getShopProducts(),
+        getPublicBusinessSettings(),
       ])
-        .then(([carwashServices, carwashExtras, barberServices, carwashAppointments, barberAppointments, shopOrders, staff, shopProducts]) => {
+        .then(([carwashServices, carwashExtras, barberServices, carwashAppointments, barberAppointments, shopOrders, staff, shopProducts, publicSettings]) => {
           setCwServices(carwashServices);
           setCwExtras(carwashExtras);
           setBarberServices(barberServices);
@@ -192,6 +195,7 @@ export default function AdminDashboardPage() {
           setShopOrders(shopOrders);
           setBarberStaff(staff);
           setProducts(shopProducts);
+          setSettings(publicSettings);
         })
         .catch((error) => {
           console.error('Error al cargar datos de administración desde Supabase:', error);
@@ -2030,49 +2034,288 @@ export default function AdminDashboardPage() {
               <form
                 onSubmit={async (e) => {
                   e.preventDefault();
-                  saveBusinessSettings(settings);
-                  showToast('Ajustes guardados con éxito');
+                  const cleanedSettings: BusinessSettings = {
+                    ...settings,
+                    aboutHighlights: settings.aboutHighlights
+                      .map((item) => item.trim())
+                      .filter(Boolean),
+                  };
+                  try {
+                    if (isSupabaseConfigured) {
+                      await saveBusinessSettingsToSupabase(cleanedSettings);
+                    }
+                    saveBusinessSettings(cleanedSettings);
+                    setSettings(cleanedSettings);
+                    showToast('Ajustes y sección Sobre Nosotros guardados con éxito');
+                  } catch (error) {
+                    console.error('Error al guardar ajustes:', error);
+                    showToast(
+                      error instanceof Error ? error.message : 'No se pudieron guardar los ajustes.',
+                      'error',
+                    );
+                  }
                 }}
-                className="p-6 rounded-2xl bg-[#111318] border border-white/[0.08] space-y-4 text-xs"
+                className="p-6 rounded-2xl bg-[#111318] border border-white/[0.08] space-y-5 text-xs"
               >
-                <div>
-                  <label className="font-bold text-gray-300 uppercase block mb-1.5">
-                    Número de WhatsApp Oficial (con código de país sin signos)
-                  </label>
-                  <input
-                    type="text"
-                    value={settings.whatsappNumber}
-                    onChange={(e) => setSettings({ ...settings, whatsappNumber: e.target.value })}
-                    placeholder="Ej: 595972995266"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-black border border-white/10 text-white font-mono focus:outline-none focus:border-[#20BFFF]"
-                  />
-                  <p className="text-[10px] text-gray-500 mt-1">
-                    A este número llegarán todos los mensajes de reservas de Car Wash, turnos de Barbería y pedidos de la Tienda.
-                  </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="font-bold text-gray-300 uppercase block mb-1.5">
+                      WhatsApp Barbería & Tienda
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={settings.whatsappNumber}
+                      onChange={(e) => setSettings({ ...settings, whatsappNumber: e.target.value })}
+                      placeholder="Ej: 595972995266"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-black border border-white/10 text-white font-mono focus:outline-none focus:border-[#20BFFF]"
+                    />
+                    <p className="text-[10px] text-gray-500 mt-1">
+                      Recibe turnos de Barbería, pedidos de la Tienda y consultas generales.
+                    </p>
+                  </div>
+
+                  <div>
+                    <label className="font-bold text-cyan-300 uppercase block mb-1.5">
+                      WhatsApp Car Wash
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={settings.carwashWhatsappNumber}
+                      onChange={(e) =>
+                        setSettings({ ...settings, carwashWhatsappNumber: e.target.value })
+                      }
+                      placeholder="Ej: 595973342111"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-black border border-cyan-500/30 text-white font-mono focus:outline-none focus:border-[#20BFFF]"
+                    />
+                    <p className="text-[10px] text-gray-500 mt-1">
+                      Número exclusivo para reservas y consultas de Pakova Car Wash.
+                    </p>
+                  </div>
                 </div>
 
-                <div>
-                  <label className="font-bold text-gray-300 uppercase block mb-1.5">
-                    Dirección Comercial del Complejo
-                  </label>
-                  <input
-                    type="text"
-                    value={settings.address}
-                    onChange={(e) => setSettings({ ...settings, address: e.target.value })}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-black border border-white/10 text-white focus:outline-none focus:border-[#20BFFF]"
-                  />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="font-bold text-gray-300 uppercase block mb-1.5">
+                      Dirección Comercial del Complejo
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={settings.address}
+                      onChange={(e) => setSettings({ ...settings, address: e.target.value })}
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-black border border-white/10 text-white focus:outline-none focus:border-[#20BFFF]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="font-bold text-gray-300 uppercase block mb-1.5">
+                      Horarios de Atención
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={settings.openingHours}
+                      onChange={(e) => setSettings({ ...settings, openingHours: e.target.value })}
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-black border border-white/10 text-white focus:outline-none focus:border-[#20BFFF]"
+                    />
+                  </div>
                 </div>
 
-                <div>
-                  <label className="font-bold text-gray-300 uppercase block mb-1.5">
-                    Horarios de Atención
-                  </label>
-                  <input
-                    type="text"
-                    value={settings.openingHours}
-                    onChange={(e) => setSettings({ ...settings, openingHours: e.target.value })}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-black border border-white/10 text-white focus:outline-none focus:border-[#20BFFF]"
-                  />
+                {/* SECCIÓN EDITABLE: SOBRE NOSOTROS */}
+                <div className="pt-4 border-t border-white/[0.08] space-y-4">
+                  <div>
+                    <h2 className="text-sm font-black text-white uppercase tracking-wider">
+                      Sección &ldquo;Sobre Nosotros&rdquo;
+                    </h2>
+                    <p className="text-[11px] text-gray-400">
+                      Editá el contenido que ven los clientes al abrir &ldquo;Sobre Nosotros&rdquo; desde el menú principal.
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="font-bold text-gray-300 uppercase block mb-1">
+                        Título del modal
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={settings.aboutHeaderTitle}
+                        onChange={(e) =>
+                          setSettings({ ...settings, aboutHeaderTitle: e.target.value })
+                        }
+                        className="w-full px-3 py-2 rounded-xl bg-black border border-white/10 text-white focus:outline-none focus:border-[#20BFFF]"
+                      />
+                    </div>
+                    <div>
+                      <label className="font-bold text-gray-300 uppercase block mb-1">
+                        Subtítulo del modal
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={settings.aboutHeaderSubtitle}
+                        onChange={(e) =>
+                          setSettings({ ...settings, aboutHeaderSubtitle: e.target.value })
+                        }
+                        className="w-full px-3 py-2 rounded-xl bg-black border border-white/10 text-white focus:outline-none focus:border-[#20BFFF]"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="font-bold text-gray-300 uppercase block mb-1">
+                      Título de presentación
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={settings.aboutIntroTitle}
+                      onChange={(e) =>
+                        setSettings({ ...settings, aboutIntroTitle: e.target.value })
+                      }
+                      className="w-full px-3 py-2 rounded-xl bg-black border border-white/10 text-white focus:outline-none focus:border-[#20BFFF]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="font-bold text-gray-300 uppercase block mb-1">
+                      Texto principal
+                    </label>
+                    <textarea
+                      rows={3}
+                      required
+                      value={settings.aboutIntroBody}
+                      onChange={(e) =>
+                        setSettings({ ...settings, aboutIntroBody: e.target.value })
+                      }
+                      className="w-full px-3 py-2 rounded-xl bg-black border border-white/10 text-white focus:outline-none focus:border-[#20BFFF]"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div className="p-3 rounded-xl bg-black/40 border border-cyan-500/20 space-y-2">
+                      <label className="text-[10px] font-bold text-cyan-400 uppercase block">
+                        Tarjeta 1 (Car Wash)
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={settings.aboutCarwashTitle}
+                        onChange={(e) =>
+                          setSettings({ ...settings, aboutCarwashTitle: e.target.value })
+                        }
+                        className="w-full px-2.5 py-1.5 rounded-lg bg-black border border-white/10 text-white"
+                      />
+                      <textarea
+                        rows={3}
+                        required
+                        value={settings.aboutCarwashDescription}
+                        onChange={(e) =>
+                          setSettings({ ...settings, aboutCarwashDescription: e.target.value })
+                        }
+                        className="w-full px-2.5 py-1.5 rounded-lg bg-black border border-white/10 text-gray-300"
+                      />
+                    </div>
+
+                    <div className="p-3 rounded-xl bg-black/40 border border-rose-500/20 space-y-2">
+                      <label className="text-[10px] font-bold text-rose-400 uppercase block">
+                        Tarjeta 2 (Tienda)
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={settings.aboutShopTitle}
+                        onChange={(e) =>
+                          setSettings({ ...settings, aboutShopTitle: e.target.value })
+                        }
+                        className="w-full px-2.5 py-1.5 rounded-lg bg-black border border-white/10 text-white"
+                      />
+                      <textarea
+                        rows={3}
+                        required
+                        value={settings.aboutShopDescription}
+                        onChange={(e) =>
+                          setSettings({ ...settings, aboutShopDescription: e.target.value })
+                        }
+                        className="w-full px-2.5 py-1.5 rounded-lg bg-black border border-white/10 text-gray-300"
+                      />
+                    </div>
+
+                    <div className="p-3 rounded-xl bg-black/40 border border-amber-500/20 space-y-2">
+                      <label className="text-[10px] font-bold text-amber-400 uppercase block">
+                        Tarjeta 3 (Barbería)
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={settings.aboutBarberTitle}
+                        onChange={(e) =>
+                          setSettings({ ...settings, aboutBarberTitle: e.target.value })
+                        }
+                        className="w-full px-2.5 py-1.5 rounded-lg bg-black border border-white/10 text-white"
+                      />
+                      <textarea
+                        rows={3}
+                        required
+                        value={settings.aboutBarberDescription}
+                        onChange={(e) =>
+                          setSettings({ ...settings, aboutBarberDescription: e.target.value })
+                        }
+                        className="w-full px-2.5 py-1.5 rounded-lg bg-black border border-white/10 text-gray-300"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <label className="font-bold text-gray-300 uppercase">
+                        Puntos destacados
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSettings({
+                            ...settings,
+                            aboutHighlights: [...settings.aboutHighlights, ''],
+                          })
+                        }
+                        className="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-white border border-white/10 text-[11px] font-semibold flex items-center gap-1"
+                      >
+                        <Plus className="w-3 h-3" />
+                        <span>Agregar punto</span>
+                      </button>
+                    </div>
+
+                    {settings.aboutHighlights.map((highlight, idx) => (
+                      <div key={idx} className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          value={highlight}
+                          placeholder="Ej: Estacionamiento exclusivo para clientes."
+                          onChange={(e) => {
+                            const updated = [...settings.aboutHighlights];
+                            updated[idx] = e.target.value;
+                            setSettings({ ...settings, aboutHighlights: updated });
+                          }}
+                          className="flex-1 px-3 py-2 rounded-xl bg-black border border-white/10 text-white focus:outline-none focus:border-[#20BFFF]"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const updated = settings.aboutHighlights.filter((_, i) => i !== idx);
+                            setSettings({ ...settings, aboutHighlights: updated });
+                          }}
+                          className="p-2 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400"
+                          title="Quitar punto"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
                 </div>
 
                 <div className="pt-4 border-t border-white/[0.06] flex items-center justify-between">
