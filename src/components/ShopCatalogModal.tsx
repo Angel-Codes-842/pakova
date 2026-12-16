@@ -1,15 +1,27 @@
 ﻿'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { X, ShoppingBag, Plus, Check, Star, Filter } from 'lucide-react';
 import { STORE_PRODUCTS } from '@/data/mockData';
-import { Product } from '@/types';
+import type { Product, ProductVariant } from '@/types';
 import { formatPrice } from '@/utils/whatsapp';
+import { getStoredProducts } from '@/lib/adminStore';
+import { getActiveShopProducts, isSupabaseConfigured } from '@/lib/supabase';
+import { ProductDetailModal } from '@/components/ProductDetailModal';
+import {
+  getCartItemKey,
+  getDefaultVariant,
+  getProductDisplayPrice,
+  getProductVariants,
+  isProductAvailable,
+  matchesShopCategory,
+  SHOP_CATEGORIES,
+} from '@/utils/shop';
 
 interface ShopCatalogModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onAddToCart: (product: Product) => void;
+  onAddToCart: (product: Product, variant?: ProductVariant) => void;
   onOpenCart: () => void;
   cartCount: number;
 }
@@ -21,28 +33,49 @@ export const ShopCatalogModal: React.FC<ShopCatalogModalProps> = ({
   onOpenCart,
   cartCount,
 }) => {
+  const [products, setProducts] = useState<Product[]>(STORE_PRODUCTS);
   const [selectedCategory, setSelectedCategory] = useState<string>('todos');
-  const [addedProductId, setAddedProductId] = useState<string | null>(null);
+  const [addedCartKey, setAddedCartKey] = useState<string | null>(null);
+  const [detailProduct, setDetailProduct] = useState<Product | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let active = true;
+    if (isSupabaseConfigured) {
+      void getActiveShopProducts()
+        .then((loaded) => {
+          if (active) setProducts(loaded);
+        })
+        .catch((error) => {
+          console.error('Error al cargar productos en modal de tienda:', error);
+        });
+    } else {
+      setProducts(getStoredProducts());
+    }
+    return () => {
+      active = false;
+    };
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
-  const categories = [
-    { id: 'todos', label: 'Todo el Catálogo' },
-    { id: 'perfumes', label: 'Perfumes Originales' },
-    { id: 'ropa', label: 'Ropa & Streetwear' },
-    { id: 'accesorios', label: 'Accesorios & Billeteras' },
-    { id: 'cuidado', label: 'Grooming & Auto Care' },
-  ];
+  const categories = SHOP_CATEGORIES;
 
-  const filteredProducts = selectedCategory === 'todos'
-    ? STORE_PRODUCTS
-    : STORE_PRODUCTS.filter((p) => p.category === selectedCategory);
+  const filteredProducts = products.filter((p) =>
+    matchesShopCategory(p.category, selectedCategory),
+  );
 
-  const handleAdd = (product: Product) => {
-    onAddToCart(product);
-    setAddedProductId(product.id);
+  const handleAdd = (product: Product, variant?: ProductVariant) => {
+    const resolvedVariant = variant ?? getDefaultVariant(product);
+    const hasVariants = getProductVariants(product).length > 0;
+    if (!product.inStock) return;
+    if (hasVariants && (!resolvedVariant || !resolvedVariant.inStock)) return;
+
+    onAddToCart(product, resolvedVariant);
+    const key = getCartItemKey(product.id, resolvedVariant?.id);
+    setAddedCartKey(key);
     setTimeout(() => {
-      setAddedProductId(null);
+      setAddedCartKey(null);
     }, 1500);
   };
 
@@ -109,28 +142,62 @@ export const ShopCatalogModal: React.FC<ShopCatalogModalProps> = ({
         <div className="p-6 overflow-y-auto flex-1">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {filteredProducts.map((product) => {
-              const isAdded = addedProductId === product.id;
+              const variants = getProductVariants(product);
+              const available = isProductAvailable(product);
+              const { price: displayPrice, hasRange } = getProductDisplayPrice(product);
+              const defaultVariant = getDefaultVariant(product);
+              const itemKey = getCartItemKey(product.id, defaultVariant?.id);
+              const isAdded = addedCartKey === itemKey;
+              const hasMultipleVariants = variants.length > 1;
+
               return (
                 <div
                   key={product.id}
-                  className="group rounded-2xl bg-white/[0.02] border border-white/5 hover:border-rose-500/40 overflow-hidden flex flex-col justify-between transition-all duration-300 hover:shadow-xl hover:shadow-rose-950/20"
+                  onClick={() => setDetailProduct(product)}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setDetailProduct(product);
+                    }
+                  }}
+                  className={`group cursor-pointer rounded-2xl bg-white/[0.02] border overflow-hidden flex flex-col justify-between transition-all duration-300 text-left ${
+                    available
+                      ? 'border-white/5 hover:border-rose-500/40 hover:shadow-xl hover:shadow-rose-950/20'
+                      : 'border-white/5 opacity-80'
+                  }`}
                 >
                   <div className="relative aspect-square overflow-hidden bg-black/40">
                     <img
                       src={product.image}
                       alt={product.name}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                      className={`w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ${
+                        !available ? 'opacity-50 grayscale-[45%]' : ''
+                      }`}
                     />
-                    <div className="absolute top-2 left-2 flex flex-col gap-1">
+                    <div className="absolute top-2 left-2 flex flex-col gap-1 items-start">
                       <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-black/70 backdrop-blur-md text-gray-300 border border-white/10">
                         {product.brand}
                       </span>
+                      {variants.length === 0 && product.volumeMl && (
+                        <span className="text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-[#20BFFF] text-[#08090B] font-mono">
+                          {product.volumeMl}
+                        </span>
+                      )}
                       {product.featured && (
                         <span className="text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-rose-500 text-white shadow-sm flex items-center gap-1">
                           <Star className="w-2.5 h-2.5 fill-current" /> Destacado
                         </span>
                       )}
                     </div>
+                    {!available && (
+                      <div className="absolute inset-0 bg-black/45 flex items-center justify-center">
+                        <span className="px-3 py-1 rounded-full bg-red-950/90 text-red-300 border border-red-500/40 text-[11px] font-extrabold uppercase">
+                          Agotado
+                        </span>
+                      </div>
+                    )}
                   </div>
 
                   <div className="p-4 flex flex-col flex-1 justify-between">
@@ -141,29 +208,63 @@ export const ShopCatalogModal: React.FC<ShopCatalogModalProps> = ({
                       <p className="text-xs text-gray-400 mt-1 line-clamp-2 leading-relaxed">
                         {product.description}
                       </p>
+                      {variants.length > 0 && (
+                        <div className="flex flex-wrap gap-1 mt-2">
+                          {variants.map((variant) => (
+                            <span
+                              key={variant.id}
+                              className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded border ${
+                                product.inStock && variant.inStock
+                                  ? 'bg-[#20BFFF]/10 border-[#20BFFF]/30 text-[#20BFFF]'
+                                  : 'bg-white/[0.02] border-white/10 text-gray-500 line-through'
+                              }`}
+                            >
+                              {variant.label}
+                            </span>
+                          ))}
+                        </div>
+                      )}
                     </div>
 
                     <div className="mt-4 pt-3 border-t border-white/5 flex items-center justify-between">
                       <div>
-                        <span className="text-xs text-gray-500 block">Precio</span>
+                        <span className="text-xs text-gray-500 block">
+                          {hasRange ? 'Desde' : 'Precio'}
+                        </span>
                         <span className="text-base font-extrabold text-white">
-                          {formatPrice(product.price)}
+                          {formatPrice(displayPrice)}
                         </span>
                       </div>
 
                       <button
-                        onClick={() => handleAdd(product)}
+                        type="button"
+                        disabled={!available}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (!available) return;
+                          if (hasMultipleVariants) {
+                            setDetailProduct(product);
+                          } else {
+                            handleAdd(product, defaultVariant);
+                          }
+                        }}
                         className={`px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all active:scale-95 ${
-                          isAdded
+                          !available
+                            ? 'bg-white/5 text-gray-500 border border-white/10 cursor-not-allowed'
+                            : isAdded
                             ? 'bg-emerald-500 text-white'
                             : 'bg-rose-500/20 hover:bg-rose-500 text-rose-300 hover:text-white border border-rose-500/40'
                         }`}
                       >
-                        {isAdded ? (
+                        {!available ? (
+                          <span>Agotado</span>
+                        ) : isAdded ? (
                           <>
                             <Check className="w-3.5 h-3.5" />
                             <span>Agregado</span>
                           </>
+                        ) : hasMultipleVariants ? (
+                          <span>Elegir ml</span>
                         ) : (
                           <>
                             <Plus className="w-3.5 h-3.5" />
@@ -191,6 +292,13 @@ export const ShopCatalogModal: React.FC<ShopCatalogModalProps> = ({
         </div>
 
       </div>
+
+      <ProductDetailModal
+        product={detailProduct}
+        isOpen={Boolean(detailProduct)}
+        onClose={() => setDetailProduct(null)}
+        onAddToCart={handleAdd}
+      />
     </div>
   );
 };

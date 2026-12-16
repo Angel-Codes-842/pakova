@@ -4,6 +4,11 @@ import React, { useState } from 'react';
 import { X, Trash2, ShoppingBag, Plus, Minus, ArrowRight, CheckCircle2, Phone } from 'lucide-react';
 import { CartItem } from '@/types';
 import { createWhatsAppUrl, formatPrice } from '@/utils/whatsapp';
+import {
+  getCartItemDisplayLabel,
+  getCartItemKey,
+  getCartItemUnitPrice,
+} from '@/utils/shop';
 
 const DELIVERY_COST = 15000;
 
@@ -11,7 +16,7 @@ interface CartDrawerProps {
   isOpen: boolean;
   onClose: () => void;
   items: CartItem[];
-  onUpdateQuantity: (productId: string, quantity: number) => void;
+  onUpdateQuantity: (itemKey: string, quantity: number) => void;
   onClearCart: () => void;
 }
 
@@ -30,7 +35,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
   if (!isOpen) return null;
 
-  const subtotal = items.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
+  const subtotal = items.reduce((sum, item) => sum + getCartItemUnitPrice(item) * item.quantity, 0);
   const deliveryCost = deliveryType === 'envio' ? DELIVERY_COST : 0;
   const total = subtotal + deliveryCost;
 
@@ -133,9 +138,13 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
               <div className="space-y-6">
                 {/* Items List */}
                 <div className="space-y-3">
-                  {items.map((item) => (
+                  {items.map((item) => {
+                    const itemKey = getCartItemKey(item.product.id, item.selectedVariantId);
+                    const unitPrice = getCartItemUnitPrice(item);
+                    const variantLabel = getCartItemDisplayLabel(item);
+                    return (
                     <div
-                      key={item.product.id}
+                      key={itemKey}
                       className="p-3 rounded-2xl bg-white/[0.02] border border-white/5 flex items-center justify-between gap-3"
                     >
                       <img
@@ -147,20 +156,27 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                         <h5 className="font-semibold text-xs text-white truncate">
                           {item.product.name}
                         </h5>
-                        <span className="text-[11px] text-gray-400">
-                          {formatPrice(item.product.price)} c/u
-                        </span>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          {variantLabel && (
+                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#20BFFF]/15 text-[#20BFFF] font-mono font-bold">
+                              {variantLabel}
+                            </span>
+                          )}
+                          <span className="text-[11px] text-gray-400">
+                            {formatPrice(unitPrice)} c/u
+                          </span>
+                        </div>
 
                         <div className="flex items-center gap-2 mt-2">
                           <button
-                            onClick={() => onUpdateQuantity(item.product.id, item.quantity - 1)}
+                            onClick={() => onUpdateQuantity(itemKey, item.quantity - 1)}
                             className="min-h-11 min-w-11 p-2 rounded-md bg-white/5 hover:bg-white/10 text-gray-300"
                           >
                             <Minus className="icon-sm" />
                           </button>
                           <span className="text-xs font-bold px-2">{item.quantity}</span>
                           <button
-                            onClick={() => onUpdateQuantity(item.product.id, item.quantity + 1)}
+                            onClick={() => onUpdateQuantity(itemKey, item.quantity + 1)}
                             className="min-h-11 min-w-11 p-2 rounded-md bg-white/5 hover:bg-white/10 text-gray-300"
                           >
                             <Plus className="icon-sm" />
@@ -170,17 +186,18 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
                       <div className="text-right">
                         <span className="font-bold text-xs text-white block">
-                          {formatPrice(item.product.price)}
+                          {formatPrice(unitPrice * item.quantity)}
                         </span>
                         <button
-                          onClick={() => onUpdateQuantity(item.product.id, 0)}
+                          onClick={() => onUpdateQuantity(itemKey, 0)}
                           className="min-h-11 min-w-11 p-2 text-gray-500 hover:text-rose-400 transition-colors mt-2"
                         >
                           <Trash2 className="icon-sm" />
                         </button>
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
 
                 {/* Checkout form */}

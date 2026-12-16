@@ -138,6 +138,8 @@ CREATE TABLE IF NOT EXISTS public.shop_products (
   in_stock BOOLEAN DEFAULT TRUE,
   stock_quantity INTEGER DEFAULT 10,
   is_featured BOOLEAN DEFAULT FALSE,
+  variants JSONB NOT NULL DEFAULT '[]'::jsonb,
+  specs JSONB NOT NULL DEFAULT '[]'::jsonb,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
@@ -160,6 +162,8 @@ CREATE TABLE IF NOT EXISTS public.shop_order_items (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   order_id TEXT REFERENCES public.shop_orders(id) ON DELETE CASCADE,
   product_id TEXT REFERENCES public.shop_products(id) ON DELETE SET NULL,
+  variant_id TEXT,
+  variant_label TEXT,
   product_name TEXT NOT NULL,
   quantity INTEGER NOT NULL DEFAULT 1,
   unit_price NUMERIC(10, 2) NOT NULL,
@@ -208,7 +212,8 @@ CREATE POLICY "Administradores gestionan barberos"
   ON public.barber_staff FOR ALL TO authenticated
   USING ((auth.jwt() -> 'app_metadata' ->> 'role') = 'admin')
   WITH CHECK ((auth.jwt() -> 'app_metadata' ->> 'role') = 'admin');
-CREATE POLICY "Productos de Tienda visibles públicamente" ON public.shop_products FOR SELECT USING (in_stock = true);
+DROP POLICY IF EXISTS "Productos de Tienda visibles públicamente" ON public.shop_products;
+CREATE POLICY "Productos de Tienda visibles públicamente" ON public.shop_products FOR SELECT TO anon, authenticated USING (true);
 DROP POLICY IF EXISTS "Administradores gestionan servicios Car Wash" ON public.carwash_services;
 CREATE POLICY "Administradores gestionan servicios Car Wash"
   ON public.carwash_services FOR ALL TO authenticated

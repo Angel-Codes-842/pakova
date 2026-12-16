@@ -10,8 +10,8 @@ import { ShopCatalogModal } from '@/components/ShopCatalogModal';
 import { CartDrawer } from '@/components/CartDrawer';
 import { UnifiedProfileModal } from '@/components/UnifiedProfileModal';
 import { AboutModal } from '@/components/AboutModal';
-import { BookingAppointment, CartItem, Product } from '@/types';
-import { STORE_PRODUCTS } from '@/data/mockData';
+import { BookingAppointment, CartItem, Product, ProductVariant } from '@/types';
+import { getCartItemKey, getDefaultVariant, getProductVariants } from '@/utils/shop';
 
 const DEMO_BOOKING_IDS = new Set(['PAK-CW-2041', 'PAK-B-1089']);
 
@@ -73,26 +73,51 @@ export default function HomePage() {
   };
 
   // Add product to cart
-  const handleAddToCart = (product: Product) => {
-    const existingIndex = cartItems.findIndex((item) => item.product.id === product.id);
+  const handleAddToCart = (product: Product, variant?: ProductVariant) => {
+    const resolvedVariant = variant ?? getDefaultVariant(product);
+    const hasVariants = getProductVariants(product).length > 0;
+    if (!product.inStock) return;
+    if (hasVariants && (!resolvedVariant || !resolvedVariant.inStock)) return;
+
+    const variantId = resolvedVariant?.id;
+    const itemKey = getCartItemKey(product.id, variantId);
+    const existingIndex = cartItems.findIndex(
+      (item) => getCartItemKey(item.product.id, item.selectedVariantId) === itemKey,
+    );
     let updated: CartItem[];
     if (existingIndex > -1) {
       updated = [...cartItems];
-      updated[existingIndex].quantity += 1;
+      updated[existingIndex] = {
+        ...updated[existingIndex],
+        product,
+        quantity: updated[existingIndex].quantity + 1,
+        selectedVariantId: variantId,
+        selectedVariantLabel: resolvedVariant?.label,
+      };
     } else {
-      updated = [...cartItems, { product, quantity: 1 }];
+      updated = [
+        ...cartItems,
+        {
+          product,
+          quantity: 1,
+          selectedVariantId: variantId,
+          selectedVariantLabel: resolvedVariant?.label,
+        },
+      ];
     }
     saveCart(updated);
   };
 
   // Update item quantity
-  const handleUpdateQuantity = (productId: string, quantity: number) => {
+  const handleUpdateQuantity = (itemKey: string, quantity: number) => {
     if (quantity <= 0) {
-      const updated = cartItems.filter((i) => i.product.id !== productId);
+      const updated = cartItems.filter(
+        (i) => getCartItemKey(i.product.id, i.selectedVariantId) !== itemKey,
+      );
       saveCart(updated);
     } else {
       const updated = cartItems.map((i) =>
-        i.product.id === productId ? { ...i, quantity } : i
+        getCartItemKey(i.product.id, i.selectedVariantId) === itemKey ? { ...i, quantity } : i,
       );
       saveCart(updated);
     }

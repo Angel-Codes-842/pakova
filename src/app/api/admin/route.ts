@@ -6,7 +6,15 @@ import type {
   ShopOrderItemRecord,
   ShopOrderRecord,
 } from '@/lib/supabase';
-import type { BarberService, BarberStaff, CarwashExtra, CarwashService, Product } from '@/types';
+import type {
+  BarberService,
+  BarberStaff,
+  CarwashExtra,
+  CarwashService,
+  Product,
+  ProductSpec,
+  ProductVariant,
+} from '@/types';
 
 export const runtime = 'nodejs';
 
@@ -158,6 +166,41 @@ function validBarberStaff(value: unknown): value is BarberStaff {
   );
 }
 
+function validProductVariants(value: unknown): value is ProductVariant[] {
+  if (!Array.isArray(value) || value.length > 20) return false;
+  const ids = new Set<string>();
+  const labels = new Set<string>();
+  for (const item of value) {
+    if (
+      !isRecord(item) ||
+      !isId(item.id) ||
+      !isText(item.label, 1, 40) ||
+      !isAmount(item.price) ||
+      typeof item.inStock !== 'boolean'
+    ) {
+      return false;
+    }
+    const normalizedLabel = item.label.trim().toLowerCase();
+    if (ids.has(item.id) || labels.has(normalizedLabel)) return false;
+    ids.add(item.id);
+    labels.add(normalizedLabel);
+  }
+  return true;
+}
+
+function validProductSpecs(value: unknown): value is ProductSpec[] {
+  return (
+    Array.isArray(value) &&
+    value.length <= 20 &&
+    value.every(
+      (item) =>
+        isRecord(item) &&
+        isText(item.label, 1, 60) &&
+        isText(item.value, 1, 240),
+    )
+  );
+}
+
 function validShopProduct(value: unknown): value is Product {
   return (
     isRecord(value) &&
@@ -171,7 +214,9 @@ function validShopProduct(value: unknown): value is Product {
     isText(value.image, 1, 2048) &&
     typeof value.inStock === 'boolean' &&
     (value.featured === undefined || typeof value.featured === 'boolean') &&
-    (value.volumeMl === undefined || isText(value.volumeMl, 1, 40))
+    (value.volumeMl === undefined || isText(value.volumeMl, 1, 40)) &&
+    (value.variants === undefined || validProductVariants(value.variants)) &&
+    (value.specs === undefined || validProductSpecs(value.specs))
   );
 }
 
@@ -203,6 +248,8 @@ function validShopOrderItems(value: unknown): value is Omit<ShopOrderItemRecord,
       (item) =>
         isRecord(item) &&
         isId(item.product_id) &&
+        (item.variant_id === undefined || isText(item.variant_id, 1, 80)) &&
+        (item.variant_label === undefined || isText(item.variant_label, 1, 40)) &&
         isText(item.product_name, 1, 160) &&
         isPositiveInteger(item.quantity, 99) &&
         isAmount(item.unit_price) &&
@@ -536,17 +583,40 @@ export async function POST(request: Request) {
       case 'saveShopProduct': {
         const product = input('product');
         if (!validShopProduct(product)) return invalidRequest('Los datos del producto no son válidos.');
+        const normalizedVariants = (product.variants || []).map((variant) => ({
+          id: variant.id.trim(),
+          label: variant.label.trim(),
+          price: variant.price,
+          inStock: variant.inStock,
+        }));
+        const normalizedSpecs = (product.specs || []).map((spec) => ({
+          label: spec.label.trim(),
+          value: spec.value.trim(),
+        }));
+        const hasVariants = normalizedVariants.length > 0;
+        const availableVariants = normalizedVariants.filter((variant) => variant.inStock);
+        const pricePool = availableVariants.length > 0 ? availableVariants : normalizedVariants;
+        const summaryPrice = hasVariants
+          ? Math.min(...pricePool.map((variant) => variant.price))
+          : product.price;
+        const summaryVolume = hasVariants
+          ? (product.volumeMl?.trim() || normalizedVariants.map((variant) => variant.label).join(' / ').slice(0, 40))
+          : (product.volumeMl?.trim() || null);
+        const summaryInStock = hasVariants ? availableVariants.length > 0 : product.inStock;
+
         const { error } = await client.from('shop_products').upsert({
           id: product.id,
           name: product.name.trim(),
           category: product.category,
-          volume_ml: product.volumeMl?.trim() || null,
+          volume_ml: summaryVolume,
           brand: product.brand.trim(),
-          price: product.price,
+          price: summaryPrice,
           description: product.description.trim(),
           image_url: product.image.trim(),
-          in_stock: product.inStock,
+          in_stock: summaryInStock,
           is_featured: product.featured === true,
+          variants: normalizedVariants,
+          specs: normalizedSpecs,
         });
         if (error) return databaseFailure('Could not save shop product:', error);
         return NextResponse.json({ data: true }, { headers: { 'Cache-Control': 'no-store' } });
@@ -567,7 +637,7 @@ export async function POST(request: Request) {
       case 'getShopProducts': {
         const { data, error } = await client
           .from('shop_products')
-          .select('id, name, category, volume_ml, brand, price, description, image_url, in_stock, is_featured')
+          .select('id, name, category, volume_ml, brand, price, description, image_url, in_stock, is_featured, variants, specs')
           .order('created_at', { ascending: true });
         if (error) return databaseFailure('Could not load shop products:', error);
         return NextResponse.json({ data: data || [] }, { headers: { 'Cache-Control': 'no-store' } });

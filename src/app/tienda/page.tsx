@@ -19,12 +19,25 @@ import {
   Truck,
 } from 'lucide-react';
 import { STORE_PRODUCTS } from '@/data/mockData';
-import { CartItem, Product } from '@/types';
+import { CartItem, Product, ProductVariant } from '@/types';
 import { createWhatsAppUrl, formatPrice } from '@/utils/whatsapp';
 import { getStoredProducts, saveShopOrder } from '@/lib/adminStore';
 import { getActiveShopProducts, isSupabaseConfigured } from '@/lib/supabase';
 import { submitPublicForm } from '@/lib/publicSubmissions';
 import { TurnstileField } from '@/components/TurnstileField';
+import { ProductDetailModal } from '@/components/ProductDetailModal';
+import {
+  getCartItemDisplayLabel,
+  getCartItemDisplayName,
+  getCartItemKey,
+  getCartItemUnitPrice,
+  getDefaultVariant,
+  getProductDisplayPrice,
+  getProductVariants,
+  isProductAvailable,
+  matchesShopCategory,
+  SHOP_CATEGORIES,
+} from '@/utils/shop';
 
 export default function TiendaPage() {
   const [products, setProducts] = useState<Product[]>(STORE_PRODUCTS);
@@ -33,7 +46,8 @@ export default function TiendaPage() {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
   const [isCartOpen, setIsCartOpen] = useState<boolean>(false);
-  const [addedProductId, setAddedProductId] = useState<string | null>(null);
+  const [addedCartKey, setAddedCartKey] = useState<string | null>(null);
+  const [detailProduct, setDetailProduct] = useState<Product | null>(null);
 
   // Load the public catalog from Supabase when configured.
   useEffect(() => {
@@ -79,44 +93,62 @@ export default function TiendaPage() {
     } catch (e) {}
   };
 
-  const handleAddToCart = (product: Product) => {
-    const existingIndex = cartItems.findIndex((i) => i.product.id === product.id);
+  const handleAddToCart = (product: Product, variant?: ProductVariant) => {
+    const resolvedVariant = variant ?? getDefaultVariant(product);
+    const hasVariants = getProductVariants(product).length > 0;
+    if (!product.inStock) return;
+    if (hasVariants && (!resolvedVariant || !resolvedVariant.inStock)) return;
+
+    const variantId = resolvedVariant?.id;
+    const itemKey = getCartItemKey(product.id, variantId);
+    const existingIndex = cartItems.findIndex(
+      (i) => getCartItemKey(i.product.id, i.selectedVariantId) === itemKey,
+    );
     let updated: CartItem[];
     if (existingIndex > -1) {
       updated = [...cartItems];
-      updated[existingIndex].quantity += 1;
+      updated[existingIndex] = {
+        ...updated[existingIndex],
+        product,
+        quantity: updated[existingIndex].quantity + 1,
+        selectedVariantId: variantId,
+        selectedVariantLabel: resolvedVariant?.label,
+      };
     } else {
-      updated = [...cartItems, { product, quantity: 1 }];
+      updated = [
+        ...cartItems,
+        {
+          product,
+          quantity: 1,
+          selectedVariantId: variantId,
+          selectedVariantLabel: resolvedVariant?.label,
+        },
+      ];
     }
     saveCart(updated);
-    setAddedProductId(product.id);
-    setTimeout(() => setAddedProductId(null), 1200);
+    setAddedCartKey(itemKey);
+    setTimeout(() => setAddedCartKey(null), 1200);
   };
 
-  const handleUpdateQuantity = (productId: string, quantity: number) => {
+  const handleUpdateQuantity = (itemKey: string, quantity: number) => {
     if (quantity <= 0) {
-      const updated = cartItems.filter((i) => i.product.id !== productId);
+      const updated = cartItems.filter(
+        (i) => getCartItemKey(i.product.id, i.selectedVariantId) !== itemKey,
+      );
       saveCart(updated);
     } else {
       const updated = cartItems.map((i) =>
-        i.product.id === productId ? { ...i, quantity } : i
+        getCartItemKey(i.product.id, i.selectedVariantId) === itemKey ? { ...i, quantity } : i,
       );
       saveCart(updated);
     }
   };
 
-  const categories = [
-    { id: 'todos', label: 'Todos los Productos' },
-    { id: 'decants', label: 'Decants (5ml / 10ml)' },
-    { id: 'perfumes', label: 'Perfumes Sellados' },
-    { id: 'ropa', label: 'Ropa & Streetwear' },
-    { id: 'accesorios', label: 'Accesorios & Billeteras' },
-    { id: 'cuidado', label: 'Grooming & Auto Care' },
-  ];
+  const categories = SHOP_CATEGORIES;
 
   // Filtering
   const filteredProducts = products.filter((p) => {
-    const matchesCat = selectedCategory === 'todos' || p.category === selectedCategory;
+    const matchesCat = matchesShopCategory(p.category, selectedCategory);
     const matchesSearch =
       p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       p.brand.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -125,7 +157,7 @@ export default function TiendaPage() {
   });
 
   const cartCount = cartItems.reduce((acc, i) => acc + i.quantity, 0);
-  const subtotal = cartItems.reduce((acc, i) => acc + i.product.price * i.quantity, 0);
+  const subtotal = cartItems.reduce((acc, i) => acc + getCartItemUnitPrice(i) * i.quantity, 0);
   const deliveryCost = deliveryType === 'envio' ? 15000 : 0;
   const total = subtotal + deliveryCost;
 
@@ -163,14 +195,20 @@ export default function TiendaPage() {
     const orderId = `PAK-ORD-${Math.floor(1000 + Math.random() * 9000)}`;
 
     try {
-      const orderItemsToSave = cartItems.map((item) => ({
-        order_id: orderId,
-        product_id: item.product.id,
-        product_name: item.product.name,
-        quantity: item.quantity,
-        unit_price: item.product.price,
-        subtotal: item.product.price * item.quantity,
-      }));
+      const orderItemsToSave = cartItems.map((item) => {
+        const unitPrice = getCartItemUnitPrice(item);
+        const variantLabel = item.selectedVariantId ? getCartItemDisplayLabel(item) : undefined;
+        return {
+          order_id: orderId,
+          product_id: item.product.id,
+          variant_id: item.selectedVariantId,
+          variant_label: variantLabel,
+          product_name: getCartItemDisplayName(item),
+          quantity: item.quantity,
+          unit_price: unitPrice,
+          subtotal: unitPrice * item.quantity,
+        };
+      });
 
       let confirmedItems = orderItemsToSave;
       let confirmedSubtotal = subtotal;
@@ -216,14 +254,17 @@ export default function TiendaPage() {
 
       const itemsSummary = cartItems
         .map((item, idx) => {
-          const confirmed = confirmedItems.find((saved) => saved.product_id === item.product.id);
-          const unitPrice = confirmed?.unit_price ?? item.product.price;
-          const itemName = confirmed?.product_name ?? item.product.name;
+          const confirmed = confirmedItems.find(
+            (saved) =>
+              saved.product_id === item.product.id &&
+              (saved.variant_id || '') === (item.selectedVariantId || ''),
+          );
+          const unitPrice = confirmed?.unit_price ?? getCartItemUnitPrice(item);
+          const itemName = confirmed?.product_name ?? getCartItemDisplayName(item);
           return `${idx + 1}. *${itemName}*\n   • Cantidad: ${item.quantity} | Subtotal: ${formatPrice(
             unitPrice * item.quantity,
           )}`;
-        }
-        )
+        })
         .join('\n');
 
       const whatsappMessage = `
@@ -378,26 +419,48 @@ _Hola! Acabo de registrar el pedido #${orderId} en la web de Telephone Shop y qu
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-5">
             {filteredProducts.map((prod) => {
-              const isAdded = addedProductId === prod.id;
+              const variants = getProductVariants(prod);
+              const available = isProductAvailable(prod);
+              const { price: displayPrice, hasRange } = getProductDisplayPrice(prod);
+              const defaultVariant = getDefaultVariant(prod);
+              const itemKey = getCartItemKey(prod.id, defaultVariant?.id);
+              const isAdded = addedCartKey === itemKey;
+              const hasMultipleVariants = variants.length > 1;
+
               return (
                 <div
                   key={prod.id}
-                  className="group rounded-2xl bg-[#111318] border border-white/[0.08] hover:border-[#E32636]/50 overflow-hidden flex flex-col justify-between transition-all duration-300 hover:shadow-xl"
+                  onClick={() => setDetailProduct(prod)}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setDetailProduct(prod);
+                    }
+                  }}
+                  className={`group cursor-pointer rounded-2xl bg-[#111318] border overflow-hidden flex flex-col justify-between transition-all duration-300 hover:shadow-xl text-left ${
+                    available
+                      ? 'border-white/[0.08] hover:border-[#E32636]/50'
+                      : 'border-white/[0.05] opacity-85 hover:border-white/20'
+                  }`}
                 >
                   {/* Product Image */}
                   <div className="relative aspect-square overflow-hidden bg-black/40">
                     <img
                       src={prod.image}
                       alt={prod.name}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                      className={`w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ${
+                        !available ? 'opacity-50 grayscale-[45%]' : ''
+                      }`}
                     />
                     <div className="absolute top-2.5 left-2.5 flex flex-col gap-1 items-start">
                       <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-[#08090B]/85 text-gray-200 border border-white/10">
                         {prod.brand}
                       </span>
-                      {prod.category === 'decants' && (
+                      {variants.length === 0 && prod.volumeMl && (
                         <span className="text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-[#20BFFF] text-[#08090B] font-mono">
-                          Decant {prod.volumeMl || '10ml'}
+                          {prod.volumeMl}
                         </span>
                       )}
                       {prod.featured && (
@@ -406,6 +469,18 @@ _Hola! Acabo de registrar el pedido #${orderId} en la web de Telephone Shop y qu
                         </span>
                       )}
                     </div>
+
+                    {!available ? (
+                      <div className="absolute inset-0 bg-black/45 flex items-center justify-center">
+                        <span className="px-3 py-1 rounded-full bg-red-950/90 text-red-300 border border-red-500/40 text-[11px] font-extrabold uppercase tracking-wider shadow-lg">
+                          Agotado
+                        </span>
+                      </div>
+                    ) : (
+                      <span className="absolute bottom-2.5 right-2.5 opacity-0 group-hover:opacity-100 transition-opacity px-2.5 py-1 rounded-md bg-black/80 text-white text-[10px] font-semibold border border-white/15">
+                        Ver detalles
+                      </span>
+                    )}
                   </div>
 
                   {/* Product Info */}
@@ -417,29 +492,64 @@ _Hola! Acabo de registrar el pedido #${orderId} en la web de Telephone Shop y qu
                       <p className="text-xs text-gray-400 mt-1 line-clamp-2 leading-relaxed">
                         {prod.description}
                       </p>
+
+                      {variants.length > 0 && (
+                        <div className="flex flex-wrap gap-1 mt-2">
+                          {variants.map((variant) => (
+                            <span
+                              key={variant.id}
+                              className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded border ${
+                                prod.inStock && variant.inStock
+                                  ? 'bg-[#20BFFF]/10 border-[#20BFFF]/30 text-[#20BFFF]'
+                                  : 'bg-white/[0.02] border-white/10 text-gray-500 line-through'
+                              }`}
+                            >
+                              {variant.label}
+                            </span>
+                          ))}
+                        </div>
+                      )}
                     </div>
 
                     <div className="mt-3 sm:mt-4 pt-3 border-t border-white/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                       <div>
-                        <span className="text-[10px] uppercase text-gray-500 block font-semibold">Precio</span>
+                        <span className="text-[10px] uppercase text-gray-500 block font-semibold">
+                          {hasRange ? 'Desde' : 'Precio'}
+                        </span>
                         <span className="text-sm sm:text-base font-extrabold text-white">
-                          {formatPrice(prod.price)}
+                          {formatPrice(displayPrice)}
                         </span>
                       </div>
 
                       <button
-                        onClick={() => handleAddToCart(prod)}
+                        type="button"
+                        disabled={!available}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (!available) return;
+                          if (hasMultipleVariants) {
+                            setDetailProduct(prod);
+                          } else {
+                            handleAddToCart(prod, defaultVariant);
+                          }
+                        }}
                         className={`min-h-11 w-full sm:w-auto justify-center px-2 sm:px-3.5 py-2 rounded-xl text-[11px] sm:text-xs font-bold flex items-center gap-1.5 transition-all active:scale-95 ${
-                          isAdded
+                          !available
+                            ? 'bg-white/5 text-gray-500 border border-white/10 cursor-not-allowed'
+                            : isAdded
                             ? 'bg-emerald-500 text-white'
                             : 'bg-[#E32636] hover:bg-[#d02030] text-white shadow-md shadow-[#E32636]/20'
                         }`}
                       >
-                        {isAdded ? (
+                        {!available ? (
+                          <span>Agotado</span>
+                        ) : isAdded ? (
                           <>
                             <Check className="w-3.5 h-3.5" />
                             <span>Agregado</span>
                           </>
+                        ) : hasMultipleVariants ? (
+                          <span>Elegir ml</span>
                         ) : (
                           <>
                             <Plus className="w-3.5 h-3.5" />
@@ -502,9 +612,13 @@ _Hola! Acabo de registrar el pedido #${orderId} en la web de Telephone Shop y qu
                   <>
                     {/* Items List */}
                     <div className="space-y-3">
-                      {cartItems.map((item) => (
+                      {cartItems.map((item) => {
+                        const itemKey = getCartItemKey(item.product.id, item.selectedVariantId);
+                        const unitPrice = getCartItemUnitPrice(item);
+                        const variantLabel = getCartItemDisplayLabel(item);
+                        return (
                         <div
-                          key={item.product.id}
+                          key={itemKey}
                           className="p-3 rounded-xl bg-white/[0.02] border border-white/5 flex items-center justify-between gap-3"
                         >
                           <img
@@ -516,20 +630,27 @@ _Hola! Acabo de registrar el pedido #${orderId} en la web de Telephone Shop y qu
                             <h5 className="font-semibold text-xs text-white truncate">
                               {item.product.name}
                             </h5>
-                            <span className="text-[11px] text-gray-400">
-                              {formatPrice(item.product.price)} c/u
-                            </span>
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              {variantLabel && (
+                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#20BFFF]/15 text-[#20BFFF] font-mono font-bold">
+                                  {variantLabel}
+                                </span>
+                              )}
+                              <span className="text-[11px] text-gray-400">
+                                {formatPrice(unitPrice)} c/u
+                              </span>
+                            </div>
 
                             <div className="flex items-center gap-2 mt-1.5">
                               <button
-                                onClick={() => handleUpdateQuantity(item.product.id, item.quantity - 1)}
+                                onClick={() => handleUpdateQuantity(itemKey, item.quantity - 1)}
                                 className="min-h-11 min-w-11 p-2 rounded bg-white/5 hover:bg-white/10 text-gray-300"
                               >
                                 <Minus className="icon-sm" />
                               </button>
                               <span className="text-xs font-bold px-1.5">{item.quantity}</span>
                               <button
-                                onClick={() => handleUpdateQuantity(item.product.id, item.quantity + 1)}
+                                onClick={() => handleUpdateQuantity(itemKey, item.quantity + 1)}
                                 className="min-h-11 min-w-11 p-2 rounded bg-white/5 hover:bg-white/10 text-gray-300"
                               >
                                 <Plus className="icon-sm" />
@@ -539,10 +660,10 @@ _Hola! Acabo de registrar el pedido #${orderId} en la web de Telephone Shop y qu
 
                           <div className="text-right shrink-0">
                             <span className="font-bold text-xs text-white block">
-                              {formatPrice(item.product.price * item.quantity)}
+                              {formatPrice(unitPrice * item.quantity)}
                             </span>
                             <button
-                              onClick={() => handleUpdateQuantity(item.product.id, 0)}
+                              onClick={() => handleUpdateQuantity(itemKey, 0)}
                               className="min-h-11 min-w-11 p-2 text-gray-500 hover:text-[#E32636] transition-colors mt-2"
                               title="Eliminar"
                             >
@@ -550,7 +671,8 @@ _Hola! Acabo de registrar el pedido #${orderId} en la web de Telephone Shop y qu
                             </button>
                           </div>
                         </div>
-                      ))}
+                        );
+                      })}
                     </div>
 
                     {/* Checkout Details Form */}
@@ -716,6 +838,14 @@ _Hola! Acabo de registrar el pedido #${orderId} en la web de Telephone Shop y qu
           </div>
         </div>
       )}
+
+      {/* Product Detail Modal */}
+      <ProductDetailModal
+        product={detailProduct}
+        isOpen={Boolean(detailProduct)}
+        onClose={() => setDetailProduct(null)}
+        onAddToCart={handleAddToCart}
+      />
 
       {/* Compact Footer */}
       <footer className="w-full bg-[#08090B] border-t border-white/[0.08] py-6 px-6 text-center text-xs text-gray-500">

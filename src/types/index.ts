@@ -47,6 +47,18 @@ export interface BookedServiceDetail {
   durationMinutes: number;
 }
 
+export interface ProductVariant {
+  id: string;
+  label: string;
+  price: number;
+  inStock: boolean;
+}
+
+export interface ProductSpec {
+  label: string;
+  value: string;
+}
+
 export interface Product {
   id: string;
   name: string;
@@ -58,12 +70,16 @@ export interface Product {
   inStock: boolean;
   featured?: boolean;
   volumeMl?: string; // Ej: '5ml', '10ml', '100ml'
+  variants?: ProductVariant[];
+  specs?: ProductSpec[];
 }
 
 export interface CartItem {
   product: Product;
   quantity: number;
   selectedSize?: string;
+  selectedVariantId?: string;
+  selectedVariantLabel?: string;
 }
 
 export interface BookingAppointment {

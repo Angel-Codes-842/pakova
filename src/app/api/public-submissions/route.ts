@@ -8,7 +8,7 @@ import type {
   ShopOrderItemRecord,
   ShopOrderRecord,
 } from '@/lib/supabase';
-import type { BookedServiceDetail, CarwashExtra } from '@/types';
+import type { BookedServiceDetail, CarwashExtra, ProductVariant } from '@/types';
 import { getBarberTimeSlots } from '@/utils/booking';
 
 export const runtime = 'nodejs';
@@ -184,6 +184,7 @@ function validateOrder(data: unknown): ValidatedOrder | null {
     if (
       !isRecord(item) ||
       !isText(item.product_id, 1, 80) ||
+      (item.variant_id !== undefined && !isText(item.variant_id, 1, 80)) ||
       !isQuantity(item.quantity)
     ) {
       return null;
@@ -192,6 +193,7 @@ function validateOrder(data: unknown): ValidatedOrder | null {
     items.push({
       order_id: data.id,
       product_id: item.product_id,
+      variant_id: typeof item.variant_id === 'string' ? item.variant_id.trim() : undefined,
       product_name: '',
       quantity: item.quantity,
       unit_price: 0,
@@ -379,18 +381,25 @@ async function applyServerPricing(
 
   const items = submission.record.items;
   if (!items) return { valid: false, carwashExtras: [], bookedServices: [] };
-  const productIds = [...new Set(items.map((item) => item.product_id).filter(
-    (id): id is string => typeof id === 'string',
-  ))];
-  if (productIds.length !== items.length) {
-    return { valid: false, carwashExtras: [], bookedServices: [] };
+
+  const seenItemKeys = new Set<string>();
+  const productIds: string[] = [];
+  for (const item of items) {
+    if (!item.product_id) return { valid: false, carwashExtras: [], bookedServices: [] };
+    const itemKey = `${item.product_id}::${item.variant_id || ''}`;
+    if (seenItemKeys.has(itemKey)) {
+      return { valid: false, carwashExtras: [], bookedServices: [] };
+    }
+    seenItemKeys.add(itemKey);
+    if (!productIds.includes(item.product_id)) {
+      productIds.push(item.product_id);
+    }
   }
 
   const { data: products, error } = await client
     .from('shop_products')
-    .select('id, name, price')
-    .in('id', productIds)
-    .eq('in_stock', true);
+    .select('id, name, price, in_stock, variants')
+    .in('id', productIds);
   if (error) throw error;
   if (!products || products.length !== productIds.length) {
     return { valid: false, carwashExtras: [], bookedServices: [] };
@@ -400,15 +409,50 @@ async function applyServerPricing(
   const pricedItems: Omit<ShopOrderItemRecord, 'id'>[] = [];
   for (const item of items) {
     const product = item.product_id ? productsById.get(item.product_id) : undefined;
-    if (!product) return { valid: false, carwashExtras: [], bookedServices: [] };
-    const unitPrice = Number(product.price);
+    if (!product || !product.in_stock || !isText(product.name, 1, 160)) {
+      return { valid: false, carwashExtras: [], bookedServices: [] };
+    }
+
+    const rawVariants = Array.isArray(product.variants) ? product.variants : [];
+    const parsedVariants: ProductVariant[] = rawVariants
+      .filter((entry): entry is Record<string, unknown> => isRecord(entry))
+      .map((entry) => ({
+        id: typeof entry.id === 'string' ? entry.id.trim() : '',
+        label: typeof entry.label === 'string' ? entry.label.trim() : '',
+        price: Number(entry.price),
+        inStock: Boolean(entry.inStock),
+      }))
+      .filter((entry) => entry.id.length > 0 && entry.label.length > 0 && isAmount(entry.price));
+
+    let unitPrice = Number(product.price);
+    let productName = product.name.trim();
+    let variantId: string | undefined;
+    let variantLabel: string | undefined;
+
+    if (parsedVariants.length > 0) {
+      const matchedVariant = item.variant_id
+        ? parsedVariants.find((variant) => variant.id === item.variant_id)
+        : undefined;
+      if (!matchedVariant || !matchedVariant.inStock) {
+        return { valid: false, carwashExtras: [], bookedServices: [] };
+      }
+      unitPrice = matchedVariant.price;
+      variantId = matchedVariant.id;
+      variantLabel = matchedVariant.label;
+      productName = `${productName} (${variantLabel})`;
+    } else if (item.variant_id) {
+      return { valid: false, carwashExtras: [], bookedServices: [] };
+    }
+
     const subtotal = unitPrice * item.quantity;
-    if (!isText(product.name, 1, 160) || !isAmount(unitPrice) || !isAmount(subtotal)) {
+    if (!isAmount(unitPrice) || !isAmount(subtotal)) {
       return { valid: false, carwashExtras: [], bookedServices: [] };
     }
     pricedItems.push({
       ...item,
-      product_name: product.name.trim(),
+      variant_id: variantId,
+      variant_label: variantLabel,
+      product_name: productName,
       unit_price: unitPrice,
       subtotal,
     });

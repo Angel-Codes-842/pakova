@@ -6,6 +6,8 @@ import type {
   CarwashExtra,
   CarwashService,
   Product,
+  ProductSpec,
+  ProductVariant,
 } from '@/types';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
@@ -118,6 +120,8 @@ export interface ShopOrderItemRecord {
   id?: string;
   order_id: string;
   product_id?: string;
+  variant_id?: string;
+  variant_label?: string;
   product_name: string;
   quantity: number;
   unit_price: number;
@@ -259,8 +263,7 @@ export async function getActiveShopProducts(): Promise<Product[]> {
   if (!supabase) throw new Error('Supabase no está configurado.');
   const { data, error } = await supabase
     .from('shop_products')
-    .select('id, name, category, volume_ml, brand, price, description, image_url, in_stock, is_featured')
-    .eq('in_stock', true)
+    .select('id, name, category, volume_ml, brand, price, description, image_url, in_stock, is_featured, variants, specs')
     .order('created_at', { ascending: true });
   if (error) throw error;
   return (data || []).map(mapShopProduct);
@@ -277,9 +280,37 @@ interface ShopProductRecord {
   image_url: string;
   in_stock: boolean;
   is_featured: boolean;
+  variants?: unknown;
+  specs?: unknown;
+}
+
+function mapProductVariants(raw: unknown): ProductVariant[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((entry): entry is Record<string, unknown> => typeof entry === 'object' && entry !== null)
+    .map((entry, idx) => ({
+      id: typeof entry.id === 'string' && entry.id.trim() ? entry.id.trim() : `var-${idx + 1}`,
+      label: typeof entry.label === 'string' ? entry.label.trim() : '',
+      price: Number(entry.price),
+      inStock: Boolean(entry.inStock),
+    }))
+    .filter((entry) => entry.label.length > 0 && Number.isFinite(entry.price) && entry.price >= 0);
+}
+
+function mapProductSpecs(raw: unknown): ProductSpec[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((entry): entry is Record<string, unknown> => typeof entry === 'object' && entry !== null)
+    .map((entry) => ({
+      label: typeof entry.label === 'string' ? entry.label.trim() : '',
+      value: typeof entry.value === 'string' ? entry.value.trim() : '',
+    }))
+    .filter((entry) => entry.label.length > 0 && entry.value.length > 0);
 }
 
 function mapShopProduct(product: ShopProductRecord): Product {
+  const variants = mapProductVariants(product.variants);
+  const specs = mapProductSpecs(product.specs);
   return {
     id: product.id,
     name: product.name,
@@ -291,6 +322,8 @@ function mapShopProduct(product: ShopProductRecord): Product {
     image: product.image_url,
     inStock: Boolean(product.in_stock),
     featured: Boolean(product.is_featured),
+    variants: variants.length > 0 ? variants : undefined,
+    specs: specs.length > 0 ? specs : undefined,
   };
 }
 

@@ -98,6 +98,14 @@ import {
 } from '@/lib/supabase';
 import { Product, CarwashExtra, CarwashService, BarberService, BarberStaff } from '@/types';
 import { formatPrice } from '@/utils/whatsapp';
+import { AdminProductModal } from '@/components/AdminProductModal';
+import {
+  getCategoryLabel,
+  getProductDisplayPrice,
+  getProductSpecs,
+  getProductVariants,
+  isProductAvailable,
+} from '@/utils/shop';
 
 export default function AdminDashboardPage() {
   // Authentication State
@@ -1448,7 +1456,12 @@ export default function AdminDashboardPage() {
               {subTabTienda === 'productos' && (
                 <div className="space-y-4">
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                    {products.map((prod) => (
+                    {products.map((prod) => {
+                      const variants = getProductVariants(prod);
+                      const specs = getProductSpecs(prod);
+                      const available = isProductAvailable(prod);
+                      const { price: displayPrice, hasRange } = getProductDisplayPrice(prod);
+                      return (
                       <div
                         key={prod.id}
                         className="rounded-2xl bg-[#111318] border border-white/[0.08] overflow-hidden flex flex-col justify-between hover:border-white/20 transition-all"
@@ -1461,9 +1474,9 @@ export default function AdminDashboardPage() {
                           />
                           <div className="absolute top-2 left-2 flex flex-col gap-1 items-start">
                             <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-black/80 text-white backdrop-blur-sm border border-white/10">
-                              {prod.category === 'decants' ? 'Decant' : prod.category}
+                              {getCategoryLabel(prod.category)}
                             </span>
-                            {prod.volumeMl && (
+                            {variants.length === 0 && prod.volumeMl && (
                               <span className="px-2 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider bg-[#20BFFF] text-black font-mono">
                                 {prod.volumeMl}
                               </span>
@@ -1474,7 +1487,7 @@ export default function AdminDashboardPage() {
                               </span>
                             )}
                           </div>
-                          {!prod.inStock && (
+                          {!available && (
                             <div className="absolute inset-0 bg-black/70 backdrop-blur-xs flex items-center justify-center">
                               <span className="px-3 py-1 rounded-full bg-red-500/20 text-red-400 border border-red-500/40 text-xs font-bold uppercase">
                                 Agotado
@@ -1484,22 +1497,52 @@ export default function AdminDashboardPage() {
                         </div>
 
                         <div className="p-4 space-y-2 flex-1 flex flex-col justify-between">
-                          <div className="space-y-1">
-                            <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wider">
-                              {prod.brand}
-                            </span>
+                          <div className="space-y-1.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wider">
+                                {prod.brand}
+                              </span>
+                              {specs.length > 0 && (
+                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/5 text-gray-400 border border-white/10">
+                                  {specs.length} espec.
+                                </span>
+                              )}
+                            </div>
                             <h4 className="text-xs font-bold text-white line-clamp-2 leading-tight">
                               {prod.name}
                             </h4>
                             <p className="text-[11px] text-gray-400 line-clamp-2">
                               {prod.description}
                             </p>
+                            {variants.length > 0 && (
+                              <div className="flex flex-wrap gap-1 pt-1">
+                                {variants.map((variant) => (
+                                  <span
+                                    key={variant.id}
+                                    className={`text-[10px] px-1.5 py-0.5 rounded border font-mono ${
+                                      prod.inStock && variant.inStock
+                                        ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                                        : 'bg-red-500/10 border-red-500/30 text-red-400 line-through'
+                                    }`}
+                                  >
+                                    {variant.label} · {formatPrice(variant.price)}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
                           </div>
 
                           <div className="pt-3 border-t border-white/[0.06] flex items-center justify-between">
-                            <span className="text-base font-black text-white font-mono">
-                              {formatPrice(prod.price)}
-                            </span>
+                            <div>
+                              {hasRange && (
+                                <span className="text-[9px] uppercase text-gray-500 block font-semibold">
+                                  Desde
+                                </span>
+                              )}
+                              <span className="text-base font-black text-white font-mono">
+                                {formatPrice(displayPrice)}
+                              </span>
+                            </div>
                             <div className="flex items-center gap-1.5">
                               <button
                                 onClick={() => {
@@ -1539,7 +1582,8 @@ export default function AdminDashboardPage() {
                           </div>
                         </div>
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               )}
@@ -2081,172 +2125,24 @@ export default function AdminDashboardPage() {
       {/* ===================================================================== */}
       {/* MODAL: AGREGAR / EDITAR PRODUCTO (TELEPHONE SHOP) */}
       {/* ===================================================================== */}
-      {isProductModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-lg bg-[#111318] border border-white/20 rounded-2xl p-6 space-y-4 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-white/10 pb-3">
-              <h3 className="text-sm font-bold text-white uppercase tracking-wider">
-                {editingProduct ? 'Editar Producto' : 'Nuevo Producto en Catálogo'}
-              </h3>
-              <button
-                onClick={() => setIsProductModalOpen(false)}
-                className="text-gray-400 hover:text-white"
-              >
-                <X className="icon-md" />
-              </button>
-            </div>
-
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                const form = e.currentTarget;
-                const newProd: Product = {
-                  id: editingProduct ? editingProduct.id : `prod-${Date.now()}`,
-                  name: (form.elements.namedItem('name') as HTMLInputElement).value,
-                  brand: (form.elements.namedItem('brand') as HTMLInputElement).value,
-                  category: (form.elements.namedItem('category') as HTMLSelectElement).value as any,
-                  volumeMl: (form.elements.namedItem('volumeMl') as HTMLInputElement).value || undefined,
-                  price: Number((form.elements.namedItem('price') as HTMLInputElement).value),
-                  image: (form.elements.namedItem('image') as HTMLInputElement).value,
-                  description: (form.elements.namedItem('description') as HTMLTextAreaElement).value,
-                  inStock: (form.elements.namedItem('inStock') as HTMLInputElement).checked,
-                  featured: (form.elements.namedItem('featured') as HTMLInputElement).checked,
-                };
-                try {
-                  if (isSupabaseConfigured) await saveShopProductToSupabase(newProd);
-                  saveProduct(newProd);
-                } catch (error) {
-                  console.error('Error al guardar producto:', error);
-                  showToast(error instanceof Error ? error.message : 'No se pudo guardar el producto.', 'error');
-                  return;
-                }
-                setIsProductModalOpen(false);
-                showToast(`Producto ${newProd.name} guardado con éxito`);
-              }}
-              className="space-y-3 text-xs"
-            >
-              <div>
-                <label className="text-gray-400 uppercase font-semibold block mb-1">Nombre</label>
-                <input
-                  name="name"
-                  required
-                  defaultValue={editingProduct?.name || ''}
-                  className="w-full px-3 py-2 rounded-xl bg-black border border-white/10 text-white focus:outline-none focus:border-[#E32636]"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="text-gray-400 uppercase font-semibold block mb-1">Marca</label>
-                  <input
-                    name="brand"
-                    required
-                    defaultValue={editingProduct?.brand || ''}
-                    className="w-full px-3 py-2 rounded-xl bg-black border border-white/10 text-white focus:outline-none focus:border-[#E32636]"
-                  />
-                </div>
-                <div>
-                  <label className="text-gray-400 uppercase font-semibold block mb-1">Categoría</label>
-                  <select
-                    name="category"
-                    defaultValue={editingProduct?.category || 'decants'}
-                    className="w-full px-3 py-2 rounded-xl bg-black border border-white/10 text-white focus:outline-none"
-                  >
-                    <option value="decants">Decants (Muestras / Fraccionado)</option>
-                    <option value="perfumes">Perfumes Sellados (Frasco completo)</option>
-                    <option value="ropa">Ropa / Streetwear</option>
-                    <option value="accesorios">Accesorios & Billeteras</option>
-                    <option value="cuidado">Grooming & Auto Care</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="text-gray-400 uppercase font-semibold block mb-1">Volumen / Medida (opcional)</label>
-                  <input
-                    name="volumeMl"
-                    placeholder="Ej: 5ml, 10ml, 100ml"
-                    defaultValue={editingProduct?.volumeMl || ''}
-                    className="w-full px-3 py-2 rounded-xl bg-black border border-white/10 text-white focus:outline-none focus:border-[#E32636]"
-                  />
-                </div>
-                <div>
-                  <label className="text-gray-400 uppercase font-semibold block mb-1">Precio (Gs.)</label>
-                  <input
-                    name="price"
-                    type="number"
-                    required
-                    defaultValue={editingProduct?.price || 95000}
-                    className="w-full px-3 py-2 rounded-xl bg-black border border-white/10 text-white font-mono focus:outline-none focus:border-[#E32636]"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="text-gray-400 uppercase font-semibold block mb-1">URL de Imagen</label>
-                <input
-                  name="image"
-                  required
-                  defaultValue={
-                    editingProduct?.image ||
-                    'https://images.unsplash.com/photo-1523293182086-7651a899d37f?auto=format&fit=crop&q=80&w=700'
-                  }
-                  className="w-full px-3 py-2 rounded-xl bg-black border border-white/10 text-white focus:outline-none focus:border-[#E32636]"
-                />
-              </div>
-
-              <div>
-                <label className="text-gray-400 uppercase font-semibold block mb-1">Descripción</label>
-                <textarea
-                  name="description"
-                  rows={3}
-                  defaultValue={editingProduct?.description || ''}
-                  className="w-full px-3 py-2 rounded-xl bg-black border border-white/10 text-white focus:outline-none focus:border-[#E32636]"
-                />
-              </div>
-
-              <div className="flex items-center gap-6 pt-2">
-                <label className="flex items-center gap-2 cursor-pointer text-gray-300">
-                  <input
-                    type="checkbox"
-                    name="inStock"
-                    defaultChecked={editingProduct ? editingProduct.inStock : true}
-                    className="rounded bg-black border-white/20 text-[#E32636]"
-                  />
-                  <span>En Stock / Disponible</span>
-                </label>
-
-                <label className="flex items-center gap-2 cursor-pointer text-gray-300">
-                  <input
-                    type="checkbox"
-                    name="featured"
-                    defaultChecked={editingProduct ? editingProduct.featured : false}
-                    className="rounded bg-black border-white/20 text-[#E32636]"
-                  />
-                  <span>Producto Destacado</span>
-                </label>
-              </div>
-
-              <div className="pt-4 border-t border-white/10 flex items-center justify-end gap-3">
-                <button
-                  type="button"
-                  onClick={() => setIsProductModalOpen(false)}
-                  className="px-4 py-2 rounded-xl bg-white/[0.04] text-gray-400 hover:text-white"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2 rounded-xl bg-[#E32636] hover:bg-[#d02030] text-white font-bold uppercase"
-                >
-                  Guardar Producto
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      <AdminProductModal
+        isOpen={isProductModalOpen}
+        editingProduct={editingProduct}
+        onClose={() => setIsProductModalOpen(false)}
+        onSave={async (newProd) => {
+          try {
+            if (isSupabaseConfigured) await saveShopProductToSupabase(newProd);
+            saveProduct(newProd);
+            setIsProductModalOpen(false);
+            showToast(`Producto ${newProd.name} guardado con éxito`);
+          } catch (error) {
+            console.error('Error al guardar producto:', error);
+            const message = error instanceof Error ? error.message : 'No se pudo guardar el producto.';
+            showToast(message, 'error');
+            throw new Error(message);
+          }
+        }}
+      />
 
       {/* ===================================================================== */}
       {/* MODAL: TURNO MANUAL CAR WASH */}
