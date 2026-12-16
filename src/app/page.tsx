@@ -149,6 +149,9 @@ export default function HomePage() {
 
   return (
     <main className="min-h-screen flex flex-col bg-[#08090B] text-[#F5F5F5] selection:bg-[#20BFFF] selection:text-black">
+      <h1 className="sr-only">
+        Pakova — Car Wash, Barbería y Telephone Shop en Pilar, Ñeembucú, Paraguay
+      </h1>
       {/* Navigation */}
       <Navbar
         cartCount={totalCartCount}
