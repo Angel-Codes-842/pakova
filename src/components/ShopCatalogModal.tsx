@@ -21,7 +21,7 @@ import {
 interface ShopCatalogModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onAddToCart: (product: Product, variant?: ProductVariant) => void;
+  onAddToCart: (product: Product, variant?: ProductVariant, quantity?: number) => void;
   onOpenCart: () => void;
   cartCount: number;
 }
@@ -65,13 +65,13 @@ export const ShopCatalogModal: React.FC<ShopCatalogModalProps> = ({
     matchesShopCategory(p.category, selectedCategory),
   );
 
-  const handleAdd = (product: Product, variant?: ProductVariant) => {
+  const handleAdd = (product: Product, variant?: ProductVariant, quantity = 1) => {
     const resolvedVariant = variant ?? getDefaultVariant(product);
     const hasVariants = getProductVariants(product).length > 0;
     if (!product.inStock) return;
     if (hasVariants && (!resolvedVariant || !resolvedVariant.inStock)) return;
 
-    onAddToCart(product, resolvedVariant);
+    onAddToCart(product, resolvedVariant, quantity);
     const key = getCartItemKey(product.id, resolvedVariant?.id);
     setAddedCartKey(key);
     setTimeout(() => {

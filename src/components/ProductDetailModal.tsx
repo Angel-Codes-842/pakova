@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { X, ShoppingBag, Check, Star, Sparkles, Tag, PackageCheck, PackageX } from 'lucide-react';
+import { X, ShoppingBag, Check, Star, Sparkles, Tag, PackageCheck, PackageX, Minus, Plus } from 'lucide-react';
 import type { Product, ProductVariant } from '@/types';
 import { formatPrice } from '@/utils/whatsapp';
 import {
@@ -16,7 +16,7 @@ interface ProductDetailModalProps {
   product: Product | null;
   isOpen: boolean;
   onClose: () => void;
-  onAddToCart: (product: Product, variant?: ProductVariant) => void;
+  onAddToCart: (product: Product, variant?: ProductVariant, quantity?: number) => void;
 }
 
 export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
@@ -26,15 +26,18 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   onAddToCart,
 }) => {
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null);
+  const [quantity, setQuantity] = useState<number>(1);
   const [justAdded, setJustAdded] = useState(false);
 
   useEffect(() => {
     if (!product) {
       setSelectedVariantId(null);
+      setQuantity(1);
       return;
     }
     const defaultVariant = getDefaultVariant(product);
     setSelectedVariantId(defaultVariant?.id ?? null);
+    setQuantity(1);
     setJustAdded(false);
   }, [product]);
 
@@ -62,7 +65,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
 
   const handleAdd = () => {
     if (!selectionAvailable) return;
-    onAddToCart(product, selectedVariant);
+    onAddToCart(product, selectedVariant, quantity);
     setJustAdded(true);
     setTimeout(() => setJustAdded(false), 1400);
   };
@@ -183,7 +186,10 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                         <button
                           key={variant.id}
                           type="button"
-                          onClick={() => setSelectedVariantId(variant.id)}
+                          onClick={() => {
+                            setSelectedVariantId(variant.id);
+                            setQuantity(1);
+                          }}
                           className={`p-2.5 rounded-xl border text-left transition-all ${
                             isSelected
                               ? variantAvailable
@@ -249,7 +255,31 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
             </div>
 
             {/* Footer Action */}
-            <div className="pt-4 border-t border-white/10 flex flex-col sm:flex-row gap-2.5">
+            <div className="pt-4 border-t border-white/10 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+              {selectionAvailable && (
+                <div className="flex items-center justify-between sm:justify-start gap-1 px-2 py-1 rounded-xl bg-white/[0.04] border border-white/10 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                    aria-label="Disminuir cantidad"
+                    className="min-h-10 min-w-10 p-2 rounded-lg text-gray-300 hover:text-white hover:bg-white/10 flex items-center justify-center transition-colors"
+                  >
+                    <Minus className="w-3.5 h-3.5" />
+                  </button>
+                  <span className="min-w-7 text-center text-xs font-extrabold text-white font-mono">
+                    {quantity}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setQuantity((q) => Math.min(99, q + 1))}
+                    aria-label="Aumentar cantidad"
+                    className="min-h-10 min-w-10 p-2 rounded-lg text-gray-300 hover:text-white hover:bg-white/10 flex items-center justify-center transition-colors"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
+
               <button
                 type="button"
                 onClick={handleAdd}
@@ -278,7 +308,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                   <>
                     <ShoppingBag className="w-4 h-4" />
                     <span>
-                      Agregar al carrito · {formatPrice(displayPrice)}
+                      Agregar al carrito · {formatPrice(displayPrice * quantity)}
                     </span>
                   </>
                 )}

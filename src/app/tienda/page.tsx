@@ -93,12 +93,13 @@ export default function TiendaPage() {
     } catch (e) {}
   };
 
-  const handleAddToCart = (product: Product, variant?: ProductVariant) => {
+  const handleAddToCart = (product: Product, variant?: ProductVariant, quantity = 1) => {
     const resolvedVariant = variant ?? getDefaultVariant(product);
     const hasVariants = getProductVariants(product).length > 0;
     if (!product.inStock) return;
     if (hasVariants && (!resolvedVariant || !resolvedVariant.inStock)) return;
 
+    const safeQty = Math.max(1, Math.min(99, Math.round(quantity)));
     const variantId = resolvedVariant?.id;
     const itemKey = getCartItemKey(product.id, variantId);
     const existingIndex = cartItems.findIndex(
@@ -110,7 +111,7 @@ export default function TiendaPage() {
       updated[existingIndex] = {
         ...updated[existingIndex],
         product,
-        quantity: updated[existingIndex].quantity + 1,
+        quantity: Math.min(99, updated[existingIndex].quantity + safeQty),
         selectedVariantId: variantId,
         selectedVariantLabel: resolvedVariant?.label,
       };
@@ -119,7 +120,7 @@ export default function TiendaPage() {
         ...cartItems,
         {
           product,
-          quantity: 1,
+          quantity: safeQty,
           selectedVariantId: variantId,
           selectedVariantLabel: resolvedVariant?.label,
         },
