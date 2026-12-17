@@ -260,12 +260,31 @@ export async function deleteBarberStaffFromSupabase(id: string): Promise<void> {
   await callAdminApi('deleteBarberStaff', { id });
 }
 
+function isMissingSchemaObject(error: { code?: string; message?: string } | null): boolean {
+  if (!error) return false;
+  return (
+    error.code === '42703' ||
+    error.code === '42P01' ||
+    error.code === 'PGRST204' ||
+    error.code === 'PGRST205' ||
+    Boolean(error.message && /does not exist|schema cache/i.test(error.message))
+  );
+}
+
 export async function getActiveShopProducts(): Promise<Product[]> {
   if (!supabase) throw new Error('Supabase no está configurado.');
   const { data, error } = await supabase
     .from('shop_products')
     .select('id, name, category, volume_ml, brand, price, description, image_url, in_stock, is_featured, variants, specs')
     .order('created_at', { ascending: true });
+  if (error && isMissingSchemaObject(error)) {
+    const fallback = await supabase
+      .from('shop_products')
+      .select('id, name, category, volume_ml, brand, price, description, image_url, in_stock, is_featured')
+      .order('created_at', { ascending: true });
+    if (fallback.error) throw fallback.error;
+    return (fallback.data || []).map(mapShopProduct);
+  }
   if (error) throw error;
   return (data || []).map(mapShopProduct);
 }
@@ -358,6 +377,12 @@ interface BusinessSettingsRecord {
   about_barber_title: string;
   about_barber_description: string;
   about_highlights: string[] | null;
+  carwash_enabled?: boolean | null;
+  shop_enabled?: boolean | null;
+  barber_enabled?: boolean | null;
+  carwash_disabled_message?: string | null;
+  shop_disabled_message?: string | null;
+  barber_disabled_message?: string | null;
 }
 
 function mapBusinessSettings(row: BusinessSettingsRecord): BusinessSettings {
@@ -382,6 +407,24 @@ function mapBusinessSettings(row: BusinessSettingsRecord): BusinessSettings {
     aboutHighlights: Array.isArray(row.about_highlights)
       ? row.about_highlights
       : DEFAULT_SETTINGS.aboutHighlights,
+    carwashEnabled:
+      typeof row.carwash_enabled === 'boolean'
+        ? row.carwash_enabled
+        : DEFAULT_SETTINGS.carwashEnabled,
+    shopEnabled:
+      typeof row.shop_enabled === 'boolean'
+        ? row.shop_enabled
+        : DEFAULT_SETTINGS.shopEnabled,
+    barberEnabled:
+      typeof row.barber_enabled === 'boolean'
+        ? row.barber_enabled
+        : DEFAULT_SETTINGS.barberEnabled,
+    carwashDisabledMessage:
+      row.carwash_disabled_message || DEFAULT_SETTINGS.carwashDisabledMessage,
+    shopDisabledMessage:
+      row.shop_disabled_message || DEFAULT_SETTINGS.shopDisabledMessage,
+    barberDisabledMessage:
+      row.barber_disabled_message || DEFAULT_SETTINGS.barberDisabledMessage,
   };
 }
 
@@ -390,11 +433,27 @@ export async function getPublicBusinessSettings(): Promise<BusinessSettings> {
   const { data, error } = await supabase
     .from('business_settings')
     .select(
-      'business_name, whatsapp_number, carwash_whatsapp_number, address, opening_hours, about_header_title, about_header_subtitle, about_intro_title, about_intro_body, about_carwash_title, about_carwash_description, about_shop_title, about_shop_description, about_barber_title, about_barber_description, about_highlights',
+      'business_name, whatsapp_number, carwash_whatsapp_number, address, opening_hours, about_header_title, about_header_subtitle, about_intro_title, about_intro_body, about_carwash_title, about_carwash_description, about_shop_title, about_shop_description, about_barber_title, about_barber_description, about_highlights, carwash_enabled, shop_enabled, barber_enabled, carwash_disabled_message, shop_disabled_message, barber_disabled_message',
     )
     .eq('id', 1)
     .maybeSingle();
-  if (error) throw error;
+  if (error) {
+    if (isMissingSchemaObject(error)) {
+      const fallback = await supabase
+        .from('business_settings')
+        .select(
+          'business_name, whatsapp_number, carwash_whatsapp_number, address, opening_hours, about_header_title, about_header_subtitle, about_intro_title, about_intro_body, about_carwash_title, about_carwash_description, about_shop_title, about_shop_description, about_barber_title, about_barber_description, about_highlights',
+        )
+        .eq('id', 1)
+        .maybeSingle();
+      if (!fallback.error && fallback.data) {
+        return mapBusinessSettings(fallback.data as BusinessSettingsRecord);
+      }
+      console.warn('Tabla business_settings aún no aplicada en Supabase; usando valores por defecto.');
+      return DEFAULT_SETTINGS;
+    }
+    throw error;
+  }
   if (!data) return DEFAULT_SETTINGS;
   return mapBusinessSettings(data as BusinessSettingsRecord);
 }

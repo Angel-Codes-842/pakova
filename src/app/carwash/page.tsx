@@ -14,7 +14,9 @@ import {
   getStoredCarwashExtras,
   getStoredCarwashServices,
   saveCarwashAppointment,
+  saveClientBookingToProfile,
 } from '@/lib/adminStore';
+import { getUpcomingBarberDates } from '@/utils/booking';
 import { loadBusinessSettings } from '@/lib/businessSettings';
 import {
   getActiveCarwashExtras,
@@ -23,6 +25,8 @@ import {
 } from '@/lib/supabase';
 import { submitPublicForm } from '@/lib/publicSubmissions';
 import { TurnstileField } from '@/components/TurnstileField';
+import { SectionInProgressView } from '@/components/SectionInProgressView';
+import { DEFAULT_SETTINGS, type BusinessSettings } from '@/lib/adminStore';
 
 export default function CarwashPage() {
   const [services, setServices] = useState<CarwashService[]>([]);
@@ -33,14 +37,33 @@ export default function CarwashPage() {
   const [extrasError, setExtrasError] = useState(false);
   const [selectedServices, setSelectedServices] = useState<CarwashService[]>([]);
   const [carwashWhatsapp, setCarwashWhatsapp] = useState(PAKOVA_CARWASH_WHATSAPP_NUMBER);
+  const [sectionEnabled, setSectionEnabled] = useState(true);
+  const [disabledMessage, setDisabledMessage] = useState(DEFAULT_SETTINGS.carwashDisabledMessage);
+  const [isSettingsLoaded, setIsSettingsLoaded] = useState(false);
   const activeService = selectedServices[0] ?? null;
 
   useEffect(() => {
-    void loadBusinessSettings().then((settings) => {
-      if (settings.carwashWhatsappNumber) {
-        setCarwashWhatsapp(settings.carwashWhatsappNumber);
-      }
-    });
+    let active = true;
+    const syncSettings = () => {
+      void loadBusinessSettings()
+        .then((settings: BusinessSettings) => {
+          if (!active) return;
+          if (settings.carwashWhatsappNumber) {
+            setCarwashWhatsapp(settings.carwashWhatsappNumber);
+          }
+          setSectionEnabled(settings.carwashEnabled);
+          setDisabledMessage(settings.carwashDisabledMessage);
+        })
+        .finally(() => {
+          if (active) setIsSettingsLoaded(true);
+        });
+    };
+    syncSettings();
+    window.addEventListener('pakova_storage_update', syncSettings);
+    return () => {
+      active = false;
+      window.removeEventListener('pakova_storage_update', syncSettings);
+    };
   }, []);
 
   useEffect(() => {
@@ -117,8 +140,11 @@ export default function CarwashPage() {
     if (!extras.some((extra) => extra.id === 'engine')) setIncludeEngine(false);
     if (!extras.some((extra) => extra.id === 'scent')) setIncludeScent(false);
   }, [extras]);
-  const [selectedDate, setSelectedDate] = useState<string>('Hoy, ' + new Date().toLocaleDateString('es-AR', { weekday: 'short', day: 'numeric', month: 'short' }));
-  
+  const dates = React.useMemo(() => getUpcomingBarberDates(5), []);
+  const [selectedDateIso, setSelectedDateIso] = useState<string>(() => dates[0]?.isoDate || '');
+  const selectedDateLabel =
+    dates.find((d) => d.isoDate === selectedDateIso)?.label ?? selectedDateIso;
+
   // Client & Vehicle form
   const [clientName, setClientName] = useState<string>('');
   const [clientPhone, setClientPhone] = useState<string>('');
@@ -129,14 +155,6 @@ export default function CarwashPage() {
   // Add-on extras
   const [includeEngine, setIncludeEngine] = useState<boolean>(false);
   const [includeScent, setIncludeScent] = useState<boolean>(false);
-
-  const dates = [
-    { label: 'Hoy', value: 'Hoy, ' + new Date().toLocaleDateString('es-AR', { day: 'numeric', month: 'short' }) },
-    { label: 'Mañana', value: 'Mañana, 28 Oct' },
-    { label: 'Jueves', value: 'Jueves, 29 Oct' },
-    { label: 'Viernes', value: 'Viernes, 30 Oct' },
-    { label: 'Sábado', value: 'Sábado, 31 Oct' },
-  ];
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [confirmedId, setConfirmedId] = useState<string | null>(null);
@@ -181,10 +199,6 @@ export default function CarwashPage() {
     setIsSubmitting(true);
     const appointmentId = `PAK-CW-${Math.floor(1000 + Math.random() * 9000)}`;
 
-    // Convert date string to ISO date YYYY-MM-DD
-    const today = new Date();
-    const isoDate = today.toISOString().split('T')[0];
-
     let confirmedTotalPrice = totalPrice;
     let confirmedExtras = selectedExtras;
     let confirmedServices: BookedServiceDetail[] = selectedServices.map((service) => ({
@@ -206,11 +220,11 @@ export default function CarwashPage() {
         service_details: confirmedServices,
         include_engine: includeEngine,
         include_scent: includeScent,
-        appointment_date: isoDate,
+        appointment_date: selectedDateIso,
         appointment_time: 'A coordinar',
         total_price: totalPrice,
         status: 'pendiente' as const,
-        notes: `${selectedDate} | ${notes.trim() || 'Sin notas especiales'}`,
+        notes: `${selectedDateLabel} | ${notes.trim() || 'Sin notas especiales'}`,
       };
       if (isSupabaseConfigured) {
         const saved = await submitPublicForm<{
@@ -244,6 +258,22 @@ export default function CarwashPage() {
       }
 
       setConfirmedId(appointmentId);
+      saveClientBookingToProfile({
+        id: appointmentId,
+        serviceType: 'carwash',
+        serviceName: confirmedServices.map((service) => service.name).join(', '),
+        vehicleDetails: {
+          type: 'Vehículo',
+          model: vehicleModel.trim() || 'No especificado',
+          plate: vehiclePlate ? vehiclePlate.trim().toUpperCase() : 'A confirmar',
+        },
+        clientName: clientName.trim(),
+        clientPhone: clientPhone.trim(),
+        date: selectedDateLabel,
+        time: 'A coordinar',
+        price: confirmedTotalPrice,
+        status: 'confirmado',
+      });
 
       // WhatsApp message with exact Booking ID
       const whatsappMessage = `
@@ -257,7 +287,7 @@ export default function CarwashPage() {
 
 • *Servicios:*
 ${confirmedServices.map((service) => `  - ${service.name} (${formatPrice(service.price)})`).join('\n')}
-${confirmedExtras.map((extra) => `• *Extra:* ${extra.name} (+ ${formatPrice(extra.price)})\n`).join('')}• *Fecha:* ${selectedDate}
+${confirmedExtras.map((extra) => `• *Extra:* ${extra.name} (+ ${formatPrice(extra.price)})\n`).join('')}• *Fecha:* ${selectedDateLabel} (${selectedDateIso})
 • *Horario:* A coordinar por WhatsApp
 
 • *TOTAL ESTIMADO:* ${formatPrice(confirmedTotalPrice)}
@@ -270,7 +300,7 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Car Was
       window.open(url, '_blank');
     } catch (err) {
       console.error('Error al registrar reserva:', err);
-      alert('Hubo un inconveniente al registrar el turno, por favor intente nuevamente.');
+      alert(err instanceof Error ? err.message : 'Hubo un inconveniente al registrar el turno, por favor intente nuevamente.');
     } finally {
       setIsSubmitting(false);
       if (isSupabaseConfigured) {
@@ -344,6 +374,19 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Car Was
       </section>
 
       {/* Main Form Section */}
+      {!isSettingsLoaded ? (
+        <main className="flex-1 max-w-6xl mx-auto w-full px-4 sm:px-6 py-8 sm:py-12">
+          <div className="rounded-2xl border border-white/[0.08] bg-[#111318] p-8 text-center text-sm text-gray-400">
+            Cargando Pakova Car Wash...
+          </div>
+        </main>
+      ) : !sectionEnabled ? (
+        <SectionInProgressView
+          section="carwash"
+          message={disabledMessage}
+          whatsappNumber={carwashWhatsapp}
+        />
+      ) : (
       <main className="flex-1 max-w-6xl mx-auto w-full px-4 sm:px-6 py-8 sm:py-12">
         {isServicesLoading ? (
           <div className="rounded-2xl border border-white/[0.08] bg-[#111318] p-8 text-center text-sm text-gray-400">
@@ -492,16 +535,16 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Car Was
                 <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                   {dates.map((d) => (
                     <button
-                      key={d.value}
+                      key={d.isoDate}
                       type="button"
-                      onClick={() => setSelectedDate(d.value)}
+                      onClick={() => setSelectedDateIso(d.isoDate)}
                       className={`min-h-11 p-2.5 rounded-xl text-xs font-medium border text-center transition-all ${
-                        selectedDate === d.value
+                        selectedDateIso === d.isoDate
                           ? 'bg-[#20BFFF] text-[#08090B] border-[#20BFFF] font-bold shadow-md'
                           : 'bg-[#08090B]/60 border-white/[0.06] text-gray-300 hover:border-white/20'
                       }`}
                     >
-                      {d.value}
+                      {d.label}
                     </button>
                   ))}
                 </div>
@@ -615,7 +658,7 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Car Was
                 <div className="flex justify-between py-1 border-b border-white/[0.05]">
                   <span className="text-gray-400">Fecha y Turno:</span>
                   <span className="font-semibold text-[#20BFFF] text-right">
-                    {selectedDate} · Horario a coordinar
+                    {selectedDateLabel} · Horario a coordinar
                   </span>
                 </div>
 
@@ -708,6 +751,7 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Car Was
         </div>
         )}
       </main>
+      )}
 
       {/* Compact Footer */}
       <footer className="w-full bg-[#08090B] border-t border-white/[0.08] py-6 px-6 text-center text-xs text-gray-500">

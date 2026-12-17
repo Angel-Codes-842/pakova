@@ -60,6 +60,7 @@ import {
   getBusinessSettings,
   saveBusinessSettings,
   getUnifiedClients,
+  buildUnifiedClients,
   resetAllDataToDefault,
   BusinessSettings,
   UnifiedClient,
@@ -161,21 +162,54 @@ export default function AdminDashboardPage() {
   const [shopOrders, setShopOrders] = useState<ShopOrderRecord[]>([]);
   const [settings, setSettings] = useState<BusinessSettings>(getBusinessSettings());
   const [clients, setClients] = useState<UnifiedClient[]>([]);
+  const [isLoadingData, setIsLoadingData] = useState(false);
+  const [dataLoadWarnings, setDataLoadWarnings] = useState<string[]>([]);
+  const [togglingSection, setTogglingSection] = useState<'carwash' | 'tienda' | 'barber' | null>(null);
+
+  const handleToggleSection = useCallback(
+    async (section: 'carwash' | 'tienda' | 'barber', nextEnabled: boolean) => {
+      const updatedSettings: BusinessSettings = {
+        ...settings,
+        ...(section === 'carwash' ? { carwashEnabled: nextEnabled } : {}),
+        ...(section === 'tienda' ? { shopEnabled: nextEnabled } : {}),
+        ...(section === 'barber' ? { barberEnabled: nextEnabled } : {}),
+      };
+      const sectionNames = {
+        carwash: 'Car Wash',
+        tienda: 'Telephone Shop',
+        barber: 'Pakova Barber',
+      };
+      setTogglingSection(section);
+      try {
+        if (isSupabaseConfigured) {
+          await saveBusinessSettingsToSupabase(updatedSettings);
+        }
+        saveBusinessSettings(updatedSettings);
+        setSettings(updatedSettings);
+        showToast(
+          `${sectionNames[section]} ${nextEnabled ? 'habilitada para clientes' : 'puesta en modo "En proceso"'}`,
+        );
+      } catch (error) {
+        console.error('Error al cambiar estado de la sección:', error);
+        showToast(
+          error instanceof Error ? error.message : 'No se pudo actualizar la visibilidad de la sección.',
+          'error',
+        );
+      } finally {
+        setTogglingSection(null);
+      }
+    },
+    [settings, showToast],
+  );
 
   // Load all data
   const reloadData = useCallback(() => {
     setSettings(getBusinessSettings());
-    setClients(getUnifiedClients());
 
     if (isSupabaseConfigured) {
-      setProducts([]);
-      setCwServices([]);
-      setCwExtras([]);
-      setBarberServices([]);
-      setCwAppointments([]);
-      setBarberAppointments([]);
-      setShopOrders([]);
-      void Promise.all([
+      setIsLoadingData(true);
+      setDataLoadWarnings([]);
+      void Promise.allSettled([
         getActiveCarwashServices(),
         getCarwashExtras(),
         getActiveBarberServices(),
@@ -186,20 +220,71 @@ export default function AdminDashboardPage() {
         getShopProducts(),
         getPublicBusinessSettings(),
       ])
-        .then(([carwashServices, carwashExtras, barberServices, carwashAppointments, barberAppointments, shopOrders, staff, shopProducts, publicSettings]) => {
-          setCwServices(carwashServices);
-          setCwExtras(carwashExtras);
-          setBarberServices(barberServices);
-          setCwAppointments(carwashAppointments);
-          setBarberAppointments(barberAppointments);
-          setShopOrders(shopOrders);
-          setBarberStaff(staff);
-          setProducts(shopProducts);
-          setSettings(publicSettings);
+        .then((results) => {
+          const [
+            cwServicesRes,
+            cwExtrasRes,
+            barberServicesRes,
+            cwAppointmentsRes,
+            barberAppointmentsRes,
+            shopOrdersRes,
+            staffRes,
+            shopProductsRes,
+            publicSettingsRes,
+          ] = results;
+
+          const warnings: string[] = [];
+          const recordFailure = (label: string, reason: unknown) => {
+            console.error(`Error al cargar ${label} desde Supabase:`, reason);
+            warnings.push(label);
+          };
+
+          if (cwServicesRes.status === 'fulfilled') setCwServices(cwServicesRes.value);
+          else recordFailure('servicios de Car Wash', cwServicesRes.reason);
+
+          if (cwExtrasRes.status === 'fulfilled') setCwExtras(cwExtrasRes.value);
+          else recordFailure('adicionales de Car Wash', cwExtrasRes.reason);
+
+          if (barberServicesRes.status === 'fulfilled') setBarberServices(barberServicesRes.value);
+          else recordFailure('servicios de Barbería', barberServicesRes.reason);
+
+          const nextCwAppointments =
+            cwAppointmentsRes.status === 'fulfilled' ? cwAppointmentsRes.value : [];
+          if (cwAppointmentsRes.status === 'fulfilled') setCwAppointments(cwAppointmentsRes.value);
+          else recordFailure('turnos de Car Wash', cwAppointmentsRes.reason);
+
+          const nextBarberAppointments =
+            barberAppointmentsRes.status === 'fulfilled' ? barberAppointmentsRes.value : [];
+          if (barberAppointmentsRes.status === 'fulfilled') {
+            setBarberAppointments(barberAppointmentsRes.value);
+          } else {
+            recordFailure('turnos de Barbería', barberAppointmentsRes.reason);
+          }
+
+          const nextShopOrders = shopOrdersRes.status === 'fulfilled' ? shopOrdersRes.value : [];
+          if (shopOrdersRes.status === 'fulfilled') setShopOrders(shopOrdersRes.value);
+          else recordFailure('pedidos de Tienda', shopOrdersRes.reason);
+
+          if (staffRes.status === 'fulfilled') setBarberStaff(staffRes.value);
+          else recordFailure('barberos', staffRes.reason);
+
+          if (shopProductsRes.status === 'fulfilled') setProducts(shopProductsRes.value);
+          else recordFailure('productos de Tienda', shopProductsRes.reason);
+
+          if (publicSettingsRes.status === 'fulfilled') setSettings(publicSettingsRes.value);
+          else recordFailure('ajustes del negocio', publicSettingsRes.reason);
+
+          setClients(
+            buildUnifiedClients(nextCwAppointments, nextBarberAppointments, nextShopOrders),
+          );
+          setDataLoadWarnings(warnings);
+
+          if (warnings.length > 0) {
+            showToast(`No se pudieron cargar: ${warnings.join(', ')}`, 'error');
+          }
         })
-        .catch((error) => {
-          console.error('Error al cargar datos de administración desde Supabase:', error);
-          showToast('No se pudieron cargar los datos de Supabase');
+        .finally(() => {
+          setIsLoadingData(false);
         });
     } else {
       setProducts(getStoredProducts());
@@ -210,6 +295,7 @@ export default function AdminDashboardPage() {
       setBarberServices(getStoredBarberServices());
       setBarberAppointments(getStoredBarberAppointments());
       setShopOrders(getStoredShopOrders());
+      setClients(getUnifiedClients());
     }
   }, [showToast]);
 
@@ -555,6 +641,31 @@ export default function AdminDashboardPage() {
 
         {/* MAIN BODY AREA */}
         <main className="flex-1 p-4 sm:p-8 space-y-6 overflow-y-auto">
+          {dataLoadWarnings.length > 0 && (
+            <div
+              role="alert"
+              className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-start justify-between gap-4 text-xs text-amber-200"
+            >
+              <div className="flex items-start gap-2.5">
+                <AlertCircle className="icon-sm text-amber-400 shrink-0 mt-0.5" />
+                <div>
+                  <strong className="block text-amber-300">
+                    Algunos datos de Supabase no pudieron cargarse: {dataLoadWarnings.join(', ')}.
+                  </strong>
+                  <span className="text-[11px] text-amber-200/80">
+                    Verificá que las migraciones SQL de supabase/migrations estén aplicadas en tu proyecto.
+                  </span>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => reloadData()}
+                className="px-3 py-1.5 rounded-lg bg-amber-400/20 hover:bg-amber-400/30 text-amber-200 font-bold shrink-0"
+              >
+                Reintentar
+              </button>
+            </div>
+          )}
 
           {/* ================================================================= */}
           {/* SECTION 1: RESUMEN GLOBAL */}
@@ -790,7 +901,20 @@ export default function AdminDashboardPage() {
                   </p>
                 </div>
 
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    disabled={togglingSection === 'carwash'}
+                    onClick={() => void handleToggleSection('carwash', !settings.carwashEnabled)}
+                    className={`px-3 py-2 rounded-xl text-xs font-bold border transition-all disabled:opacity-50 ${
+                      settings.carwashEnabled
+                        ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/25'
+                        : 'bg-amber-500/15 border-amber-500/40 text-amber-300 hover:bg-amber-500/25'
+                    }`}
+                  >
+                    {settings.carwashEnabled ? '● Visible para clientes' : '⏸ En proceso (Oculta)'}
+                  </button>
+
                   <div className="flex rounded-xl bg-[#111318] p-1 border border-white/10">
                     <button
                       onClick={() => setSubTabCarwash('turnos')}
@@ -883,7 +1007,11 @@ export default function AdminDashboardPage() {
 
                   {/* List of appointments */}
                   <div className="space-y-3">
-                    {cwAppointments
+                    {cwAppointments.length === 0 ? (
+                      <div className="rounded-2xl border border-white/[0.08] bg-[#111318] p-8 text-center text-xs text-gray-400">
+                        {isLoadingData ? 'Cargando turnos de Car Wash...' : 'No hay turnos de Car Wash registrados todavía.'}
+                      </div>
+                    ) : cwAppointments
                       .filter((a) => {
                         const matchesSearch =
                           a.client_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -1036,12 +1164,6 @@ export default function AdminDashboardPage() {
                           </div>
                         </div>
                       ))}
-
-                    {cwAppointments.length === 0 && (
-                      <div className="text-center py-12 text-gray-500 text-xs">
-                        No hay turnos registrados en Car Wash.
-                      </div>
-                    )}
                   </div>
                 </div>
               )}
@@ -1256,7 +1378,20 @@ export default function AdminDashboardPage() {
                   </p>
                 </div>
 
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    disabled={togglingSection === 'tienda'}
+                    onClick={() => void handleToggleSection('tienda', !settings.shopEnabled)}
+                    className={`px-3 py-2 rounded-xl text-xs font-bold border transition-all disabled:opacity-50 ${
+                      settings.shopEnabled
+                        ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/25'
+                        : 'bg-amber-500/15 border-amber-500/40 text-amber-300 hover:bg-amber-500/25'
+                    }`}
+                  >
+                    {settings.shopEnabled ? '● Visible para clientes' : '⏸ En proceso (Oculta)'}
+                  </button>
+
                   <div className="flex rounded-xl bg-[#111318] p-1 border border-white/10">
                     <button
                       onClick={() => setSubTabTienda('pedidos')}
@@ -1314,7 +1449,11 @@ export default function AdminDashboardPage() {
 
                   {/* Orders list */}
                   <div className="space-y-4">
-                    {shopOrders
+                    {shopOrders.length === 0 ? (
+                      <div className="rounded-2xl border border-white/[0.08] bg-[#111318] p-8 text-center text-xs text-gray-400">
+                        {isLoadingData ? 'Cargando pedidos de la tienda...' : 'No hay pedidos de Telephone Shop registrados todavía.'}
+                      </div>
+                    ) : shopOrders
                       .filter(
                         (o) =>
                           o.client_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -1455,12 +1594,6 @@ export default function AdminDashboardPage() {
                           </div>
                         </div>
                       ))}
-
-                    {shopOrders.length === 0 && (
-                      <div className="text-center py-12 text-gray-500 text-xs">
-                        No hay pedidos registrados en Telephone Shop.
-                      </div>
-                    )}
                   </div>
                 </div>
               )}
@@ -1619,7 +1752,20 @@ export default function AdminDashboardPage() {
                   </p>
                 </div>
 
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    disabled={togglingSection === 'barber'}
+                    onClick={() => void handleToggleSection('barber', !settings.barberEnabled)}
+                    className={`px-3 py-2 rounded-xl text-xs font-bold border transition-all disabled:opacity-50 ${
+                      settings.barberEnabled
+                        ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/25'
+                        : 'bg-amber-500/15 border-amber-500/40 text-amber-300 hover:bg-amber-500/25'
+                    }`}
+                  >
+                    {settings.barberEnabled ? '● Visible para clientes' : '⏸ En proceso (Oculta)'}
+                  </button>
+
                   <div className="flex rounded-xl bg-[#111318] p-1 border border-white/10">
                     <button
                       onClick={() => setSubTabBarber('turnos')}
@@ -1690,8 +1836,46 @@ export default function AdminDashboardPage() {
               {/* SUBTAB: TURNOS BARBERÍA */}
               {subTabBarber === 'turnos' && (
                 <div className="space-y-4">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <div className="relative flex-1 min-w-[200px]">
+                      <Search className="w-3.5 h-3.5 text-gray-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        placeholder="Buscar por cliente, teléfono o ID de turno..."
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                        className="w-full pl-9 pr-3 py-2 rounded-xl bg-[#111318] border border-white/10 text-white text-xs placeholder:text-gray-500 focus:outline-none focus:border-[#F5C542]"
+                      />
+                    </div>
+                    <select
+                      value={filterStatus}
+                      onChange={(e) => setFilterStatus(e.target.value)}
+                      className="px-3 py-2 rounded-xl bg-[#111318] border border-white/10 text-xs text-white uppercase focus:outline-none"
+                    >
+                      <option value="todos">Todos los estados</option>
+                      <option value="pendiente">Pendientes</option>
+                      <option value="confirmado">Confirmados</option>
+                      <option value="en_atencion">En Atención</option>
+                      <option value="completado">Completados</option>
+                      <option value="cancelado">Cancelados</option>
+                    </select>
+                  </div>
+
                   <div className="space-y-3">
-                    {barberAppointments.map((apt) => (
+                    {barberAppointments.length === 0 ? (
+                      <div className="rounded-2xl border border-white/[0.08] bg-[#111318] p-8 text-center text-xs text-gray-400">
+                        {isLoadingData ? 'Cargando turnos de Barbería...' : 'No hay turnos de Barbería registrados todavía.'}
+                      </div>
+                    ) : barberAppointments
+                      .filter((apt) => {
+                        const matchesSearch =
+                          apt.client_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                          apt.client_phone.includes(searchTerm) ||
+                          apt.id.toLowerCase().includes(searchTerm.toLowerCase());
+                        const matchesStatus = filterStatus === 'todos' || apt.status === filterStatus;
+                        return matchesSearch && matchesStatus;
+                      })
+                      .map((apt) => (
                       <div
                         key={apt.id}
                         className="p-5 rounded-2xl bg-[#111318] border border-white/[0.08] hover:border-white/20 transition-all flex flex-col lg:flex-row lg:items-center justify-between gap-6"
@@ -1706,7 +1890,7 @@ export default function AdminDashboardPage() {
                             </span>
                             <span className="text-gray-500 text-xs">|</span>
                             <span className="text-xs text-[#F5C542] font-semibold">
-                              Barbero: {apt.staff_id || 'No asignado'}
+                              Barbero: {barberStaff.find((s) => s.id === apt.staff_id)?.name || apt.staff_id || 'No asignado'}
                             </span>
                           </div>
 
@@ -2129,6 +2313,119 @@ export default function AdminDashboardPage() {
                       onChange={(e) => setSettings({ ...settings, openingHours: e.target.value })}
                       className="w-full px-3.5 py-2.5 rounded-xl bg-black border border-white/10 text-white focus:outline-none focus:border-[#20BFFF]"
                     />
+                  </div>
+                </div>
+
+                {/* VISIBILIDAD DE SECCIONES */}
+                <div className="pt-4 border-t border-white/[0.08] space-y-4">
+                  <div>
+                    <h2 className="text-sm font-black text-white uppercase tracking-wider">
+                      Visibilidad de Secciones (Habilitar / En Proceso)
+                    </h2>
+                    <p className="text-[11px] text-gray-400">
+                      Deshabilitá una sección si todavía la estás configurando. Los clientes verán una pantalla de aviso con el mensaje personalizado.
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3">
+                    <div className="p-4 rounded-xl bg-black/40 border border-cyan-500/20 space-y-2.5">
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="font-bold text-cyan-300 uppercase">Pakova Car Wash</span>
+                        <label className="flex items-center gap-2 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={settings.carwashEnabled}
+                            onChange={(e) =>
+                              setSettings({ ...settings, carwashEnabled: e.target.checked })
+                            }
+                            className="h-4 w-4 accent-[#20BFFF]"
+                          />
+                          <span className={settings.carwashEnabled ? 'text-emerald-400 font-bold' : 'text-amber-300 font-bold'}>
+                            {settings.carwashEnabled ? 'Habilitada' : 'En proceso (deshabilitada)'}
+                          </span>
+                        </label>
+                      </div>
+                      <div>
+                        <label className="text-[10px] text-gray-400 uppercase block mb-1">
+                          Mensaje cuando está deshabilitada
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={settings.carwashDisabledMessage}
+                          onChange={(e) =>
+                            setSettings({ ...settings, carwashDisabledMessage: e.target.value })
+                          }
+                          className="w-full px-3 py-2 rounded-lg bg-black border border-white/10 text-white"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="p-4 rounded-xl bg-black/40 border border-rose-500/20 space-y-2.5">
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="font-bold text-rose-300 uppercase">Telephone Shop</span>
+                        <label className="flex items-center gap-2 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={settings.shopEnabled}
+                            onChange={(e) =>
+                              setSettings({ ...settings, shopEnabled: e.target.checked })
+                            }
+                            className="h-4 w-4 accent-[#E32636]"
+                          />
+                          <span className={settings.shopEnabled ? 'text-emerald-400 font-bold' : 'text-amber-300 font-bold'}>
+                            {settings.shopEnabled ? 'Habilitada' : 'En proceso (deshabilitada)'}
+                          </span>
+                        </label>
+                      </div>
+                      <div>
+                        <label className="text-[10px] text-gray-400 uppercase block mb-1">
+                          Mensaje cuando está deshabilitada
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={settings.shopDisabledMessage}
+                          onChange={(e) =>
+                            setSettings({ ...settings, shopDisabledMessage: e.target.value })
+                          }
+                          className="w-full px-3 py-2 rounded-lg bg-black border border-white/10 text-white"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="p-4 rounded-xl bg-black/40 border border-amber-500/20 space-y-2.5">
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="font-bold text-amber-300 uppercase">Pakova Barber</span>
+                        <label className="flex items-center gap-2 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={settings.barberEnabled}
+                            onChange={(e) =>
+                              setSettings({ ...settings, barberEnabled: e.target.checked })
+                            }
+                            className="h-4 w-4 accent-[#F5C542]"
+                          />
+                          <span className={settings.barberEnabled ? 'text-emerald-400 font-bold' : 'text-amber-300 font-bold'}>
+                            {settings.barberEnabled ? 'Habilitada' : 'En proceso (deshabilitada)'}
+                          </span>
+                        </label>
+                      </div>
+                      <div>
+                        <label className="text-[10px] text-gray-400 uppercase block mb-1">
+                          Mensaje cuando está deshabilitada
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={settings.barberDisabledMessage}
+                          onChange={(e) =>
+                            setSettings({ ...settings, barberDisabledMessage: e.target.value })
+                          }
+                          className="w-full px-3 py-2 rounded-lg bg-black border border-white/10 text-white"
+                        />
+                      </div>
+                    </div>
                   </div>
                 </div>
 

@@ -4,10 +4,12 @@ import React, { useEffect, useState } from 'react';
 import { X, ShoppingBag, Plus, Check, Star, Filter } from 'lucide-react';
 import { STORE_PRODUCTS } from '@/data/mockData';
 import type { Product, ProductVariant } from '@/types';
-import { formatPrice } from '@/utils/whatsapp';
-import { getStoredProducts } from '@/lib/adminStore';
+import { formatPrice, PAKOVA_WHATSAPP_NUMBER } from '@/utils/whatsapp';
+import { DEFAULT_SETTINGS, getStoredProducts } from '@/lib/adminStore';
+import { loadBusinessSettings } from '@/lib/businessSettings';
 import { getActiveShopProducts, isSupabaseConfigured } from '@/lib/supabase';
 import { ProductDetailModal } from '@/components/ProductDetailModal';
+import { SectionInProgressView } from '@/components/SectionInProgressView';
 import {
   getCartItemKey,
   getDefaultVariant,
@@ -37,10 +39,19 @@ export const ShopCatalogModal: React.FC<ShopCatalogModalProps> = ({
   const [selectedCategory, setSelectedCategory] = useState<string>('todos');
   const [addedCartKey, setAddedCartKey] = useState<string | null>(null);
   const [detailProduct, setDetailProduct] = useState<Product | null>(null);
+  const [sectionEnabled, setSectionEnabled] = useState(true);
+  const [disabledMessage, setDisabledMessage] = useState(DEFAULT_SETTINGS.shopDisabledMessage);
+  const [shopWhatsapp, setShopWhatsapp] = useState(PAKOVA_WHATSAPP_NUMBER);
 
   useEffect(() => {
     if (!isOpen) return;
     let active = true;
+    void loadBusinessSettings().then((settings) => {
+      if (!active) return;
+      if (settings.whatsappNumber) setShopWhatsapp(settings.whatsappNumber);
+      setSectionEnabled(settings.shopEnabled);
+      setDisabledMessage(settings.shopDisabledMessage);
+    });
     if (isSupabaseConfigured) {
       void getActiveShopProducts()
         .then((loaded) => {
@@ -140,6 +151,15 @@ export const ShopCatalogModal: React.FC<ShopCatalogModalProps> = ({
 
         {/* Product Grid */}
         <div className="p-6 overflow-y-auto flex-1">
+          {!sectionEnabled ? (
+            <SectionInProgressView
+              section="tienda"
+              message={disabledMessage}
+              whatsappNumber={shopWhatsapp}
+              compact
+              onClose={onClose}
+            />
+          ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {filteredProducts.map((product) => {
               const variants = getProductVariants(product);
@@ -278,6 +298,7 @@ export const ShopCatalogModal: React.FC<ShopCatalogModalProps> = ({
               );
             })}
           </div>
+          )}
         </div>
 
         {/* Footer Note */}

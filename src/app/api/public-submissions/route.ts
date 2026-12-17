@@ -428,11 +428,31 @@ async function applyServerPricing(
     }
   }
 
-  const { data: products, error } = await client
+function isMissingSchemaColumn(error: { code?: string; message?: string } | null): boolean {
+  if (!error) return false;
+  return (
+    error.code === '42703' ||
+    error.code === 'PGRST204' ||
+    Boolean(error.message && /does not exist|schema cache/i.test(error.message))
+  );
+}
+
+  const { data: productsResult, error } = await client
     .from('shop_products')
     .select('id, name, price, in_stock, variants')
     .in('id', productIds);
-  if (error) throw error;
+  let products: Array<{ id: string; name: string; price: number; in_stock: boolean; variants?: unknown }> | null =
+    productsResult;
+  if (error && isMissingSchemaColumn(error)) {
+    const fallback = await client
+      .from('shop_products')
+      .select('id, name, price, in_stock')
+      .in('id', productIds);
+    if (fallback.error) throw fallback.error;
+    products = fallback.data;
+  } else if (error) {
+    throw error;
+  }
   if (!products || products.length !== productIds.length) {
     return { valid: false, carwashExtras: [], bookedServices: [] };
   }
@@ -480,14 +500,16 @@ async function applyServerPricing(
     if (!isAmount(unitPrice) || !isAmount(subtotal)) {
       return { valid: false, carwashExtras: [], bookedServices: [] };
     }
-    pricedItems.push({
-      ...item,
-      variant_id: variantId,
-      variant_label: variantLabel,
+    const itemPayload: Omit<ShopOrderItemRecord, 'id'> = {
+      order_id: item.order_id,
+      product_id: item.product_id,
       product_name: productName,
+      quantity: item.quantity,
       unit_price: unitPrice,
       subtotal,
-    });
+      ...(variantId ? { variant_id: variantId, variant_label: variantLabel } : {}),
+    };
+    pricedItems.push(itemPayload);
   }
 
   const subtotal = pricedItems.reduce((sum, item) => sum + item.subtotal, 0);
@@ -648,6 +670,45 @@ export async function POST(request: Request) {
   const adminClient = createClient(supabaseUrl, serviceRoleKey, {
     auth: { autoRefreshToken: false, persistSession: false },
   });
+
+  const { data: sectionSettings, error: sectionError } = await adminClient
+    .from('business_settings')
+    .select(
+      'carwash_enabled, shop_enabled, barber_enabled, carwash_disabled_message, shop_disabled_message, barber_disabled_message',
+    )
+    .eq('id', 1)
+    .maybeSingle();
+
+  if (!sectionError && sectionSettings) {
+    const disabledMap: Record<SubmissionKind, { enabled: boolean; message: string }> = {
+      carwash: {
+        enabled: sectionSettings.carwash_enabled !== false,
+        message:
+          sectionSettings.carwash_disabled_message ||
+          'La sección de Car Wash se encuentra en preparación en este momento.',
+      },
+      tienda: {
+        enabled: sectionSettings.shop_enabled !== false,
+        message:
+          sectionSettings.shop_disabled_message ||
+          'La tienda se encuentra en preparación en este momento.',
+      },
+      barberia: {
+        enabled: sectionSettings.barber_enabled !== false,
+        message:
+          sectionSettings.barber_disabled_message ||
+          'La sección de Barbería se encuentra en preparación en este momento.',
+      },
+    };
+    const currentSection = disabledMap[validated.kind];
+    if (!currentSection.enabled) {
+      return NextResponse.json(
+        { error: currentSection.message },
+        { status: 403, headers: { 'Cache-Control': 'no-store' } },
+      );
+    }
+  }
+
   const ipHash = createHash('sha256').update(`${serviceRoleKey}:${clientIp}`).digest('hex');
   const { data: withinRateLimit, error: rateLimitError } = await adminClient.rpc(
     'consume_public_submission_rate_limit',

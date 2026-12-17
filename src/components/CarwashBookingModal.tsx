@@ -5,9 +5,11 @@ import { X, Car, CheckCircle2, ChevronRight, Phone } from 'lucide-react';
 import { CARWASH_SERVICES } from '@/data/mockData';
 import { CarwashService, BookingAppointment } from '@/types';
 import { createWhatsAppUrl, formatPrice, PAKOVA_CARWASH_WHATSAPP_NUMBER } from '@/utils/whatsapp';
-import { getStoredCarwashServices } from '@/lib/adminStore';
+import { DEFAULT_SETTINGS, getStoredCarwashServices } from '@/lib/adminStore';
 import { loadBusinessSettings } from '@/lib/businessSettings';
+import { SectionInProgressView } from '@/components/SectionInProgressView';
 import { getActiveCarwashServices, isSupabaseConfigured } from '@/lib/supabase';
+import { getUpcomingBarberDates } from '@/utils/booking';
 
 interface CarwashBookingModalProps {
   isOpen: boolean;
@@ -25,13 +27,18 @@ export const CarwashBookingModal: React.FC<CarwashBookingModalProps> = ({
   const [isServicesLoading, setIsServicesLoading] = useState(true);
   const [servicesError, setServicesError] = useState(false);
   const [selectedServices, setSelectedServices] = useState<CarwashService[]>([CARWASH_SERVICES[0]]);
-  const [selectedDate, setSelectedDate] = useState<string>('Hoy, ' + new Date().toLocaleDateString('es-AR', { weekday: 'short', day: 'numeric', month: 'short' }));
+  const dates = React.useMemo(() => getUpcomingBarberDates(5), []);
+  const [selectedDateIso, setSelectedDateIso] = useState<string>(() => dates[0]?.isoDate || '');
+  const selectedDateLabel =
+    dates.find((d) => d.isoDate === selectedDateIso)?.label ?? selectedDateIso;
   const [clientName, setClientName] = useState<string>('');
   const [clientPhone, setClientPhone] = useState<string>('');
   const [vehicleModel, setVehicleModel] = useState<string>('');
   const [vehiclePlate, setVehiclePlate] = useState<string>('');
   const [confirmedBooking, setConfirmedBooking] = useState<BookingAppointment | null>(null);
   const [carwashWhatsapp, setCarwashWhatsapp] = useState(PAKOVA_CARWASH_WHATSAPP_NUMBER);
+  const [sectionEnabled, setSectionEnabled] = useState(true);
+  const [disabledMessage, setDisabledMessage] = useState(DEFAULT_SETTINGS.carwashDisabledMessage);
 
   React.useEffect(() => {
     if (!isOpen) return;
@@ -39,6 +46,8 @@ export const CarwashBookingModal: React.FC<CarwashBookingModalProps> = ({
       if (settings.carwashWhatsappNumber) {
         setCarwashWhatsapp(settings.carwashWhatsappNumber);
       }
+      setSectionEnabled(settings.carwashEnabled);
+      setDisabledMessage(settings.carwashDisabledMessage);
     });
   }, [isOpen]);
 
@@ -75,14 +84,6 @@ export const CarwashBookingModal: React.FC<CarwashBookingModalProps> = ({
 
   if (!isOpen) return null;
 
-  const dates = [
-    { label: 'Hoy', value: 'Hoy, 27 Oct' },
-    { label: 'Mañana', value: 'Mañana, 28 Oct' },
-    { label: 'Jueves', value: 'Jueves, 29 Oct' },
-    { label: 'Viernes', value: 'Viernes, 30 Oct' },
-    { label: 'Sábado', value: 'Sábado, 31 Oct' },
-  ];
-
   const calculatedPrice = selectedServices.reduce(
     (total, service) => total + Math.round(service.basePrice),
     0,
@@ -103,7 +104,7 @@ export const CarwashBookingModal: React.FC<CarwashBookingModalProps> = ({
       },
       clientName,
       clientPhone,
-      date: selectedDate,
+      date: selectedDateLabel,
       time: 'A coordinar',
       price: calculatedPrice,
       status: 'confirmado',
@@ -144,7 +145,15 @@ export const CarwashBookingModal: React.FC<CarwashBookingModalProps> = ({
 
         {/* Content Body */}
         <div className="p-6 overflow-y-auto flex-1">
-          {confirmedBooking ? (
+          {!sectionEnabled ? (
+            <SectionInProgressView
+              section="carwash"
+              message={disabledMessage}
+              whatsappNumber={carwashWhatsapp}
+              compact
+              onClose={handleReset}
+            />
+          ) : confirmedBooking ? (
             /* Confirmation View */
             <div className="flex flex-col items-center text-center py-6">
               <div className="w-16 h-16 rounded-full bg-cyan-500/20 border border-cyan-500/40 flex items-center justify-center text-cyan-400 mb-4 animate-bounce">
@@ -315,16 +324,16 @@ export const CarwashBookingModal: React.FC<CarwashBookingModalProps> = ({
                     <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                       {dates.map((d) => (
                         <button
-                          key={d.value}
+                          key={d.isoDate}
                           type="button"
-                          onClick={() => setSelectedDate(d.value)}
+                          onClick={() => setSelectedDateIso(d.isoDate)}
                           className={`p-2.5 rounded-xl text-xs font-semibold border transition-all text-center ${
-                            selectedDate === d.value
+                            selectedDateIso === d.isoDate
                               ? 'bg-cyan-500 text-black border-cyan-400 shadow-md shadow-cyan-500/30 font-bold'
                               : 'bg-white/[0.02] border-white/10 text-gray-300 hover:border-white/30'
                           }`}
                         >
-                          {d.value}
+                          {d.label}
                         </button>
                       ))}
                     </div>
@@ -351,7 +360,7 @@ export const CarwashBookingModal: React.FC<CarwashBookingModalProps> = ({
               {step === 3 && (
                 <form onSubmit={handleConfirm} className="space-y-4">
                   <div className="p-3.5 rounded-2xl bg-cyan-500/10 border border-cyan-500/30 text-xs text-cyan-200">
-                    Resumen: <strong>{selectedServices.map((service) => service.name).join(', ')}</strong> el <strong>{selectedDate} · horario a coordinar</strong> ({formatPrice(calculatedPrice)})
+                    Resumen: <strong>{selectedServices.map((service) => service.name).join(', ')}</strong> el <strong>{selectedDateLabel} · horario a coordinar</strong> ({formatPrice(calculatedPrice)})
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

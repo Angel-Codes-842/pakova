@@ -5,8 +5,9 @@ import { X, Scissors, CheckCircle2, ChevronRight, Phone } from 'lucide-react';
 import { BARBER_SERVICES, BARBER_STAFF } from '@/data/mockData';
 import { BarberService, BarberStaff, BookingAppointment } from '@/types';
 import { createWhatsAppUrl, formatPrice, PAKOVA_WHATSAPP_NUMBER } from '@/utils/whatsapp';
-import { getStoredBarberServices } from '@/lib/adminStore';
+import { DEFAULT_SETTINGS, getStoredBarberServices } from '@/lib/adminStore';
 import { loadBusinessSettings } from '@/lib/businessSettings';
+import { SectionInProgressView } from '@/components/SectionInProgressView';
 import { getBarberOccupiedSlots } from '@/lib/barberAvailability';
 import {
   getBarberTimeSlots,
@@ -52,6 +53,8 @@ export const BarberBookingModal: React.FC<BarberBookingModalProps> = ({
   const [clientPhone, setClientPhone] = useState<string>('');
   const [confirmedBooking, setConfirmedBooking] = useState<BookingAppointment | null>(null);
   const [barberWhatsapp, setBarberWhatsapp] = useState<string>(PAKOVA_WHATSAPP_NUMBER);
+  const [sectionEnabled, setSectionEnabled] = useState(true);
+  const [disabledMessage, setDisabledMessage] = useState(DEFAULT_SETTINGS.barberDisabledMessage);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -59,6 +62,8 @@ export const BarberBookingModal: React.FC<BarberBookingModalProps> = ({
       if (settings.whatsappNumber) {
         setBarberWhatsapp(settings.whatsappNumber);
       }
+      setSectionEnabled(settings.barberEnabled);
+      setDisabledMessage(settings.barberDisabledMessage);
     });
   }, [isOpen]);
 
@@ -209,7 +214,15 @@ export const BarberBookingModal: React.FC<BarberBookingModalProps> = ({
 
         {/* Content Body */}
         <div className="p-6 overflow-y-auto flex-1">
-          {confirmedBooking ? (
+          {!sectionEnabled ? (
+            <SectionInProgressView
+              section="barberia"
+              message={disabledMessage}
+              whatsappNumber={barberWhatsapp}
+              compact
+              onClose={handleReset}
+            />
+          ) : confirmedBooking ? (
             /* Confirmation View */
             <div className="flex flex-col items-center text-center py-6">
               <div className="w-16 h-16 rounded-full bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400 mb-4 animate-bounce">

@@ -6,6 +6,7 @@ import {
 import {
   BarberService,
   BarberStaff,
+  BookingAppointment,
   CarwashExtra,
   CarwashService,
   Product,
@@ -52,6 +53,12 @@ export interface BusinessSettings {
   aboutBarberTitle: string;
   aboutBarberDescription: string;
   aboutHighlights: string[];
+  carwashEnabled: boolean;
+  shopEnabled: boolean;
+  barberEnabled: boolean;
+  carwashDisabledMessage: string;
+  shopDisabledMessage: string;
+  barberDisabledMessage: string;
 }
 
 export const DEFAULT_SETTINGS: BusinessSettings = {
@@ -81,6 +88,15 @@ export const DEFAULT_SETTINGS: BusinessSettings = {
     'Sistema de turnos unificado: agendá tu corte mientras lavan tu coche.',
     'PWA instalable para gestionar todo desde la pantalla de inicio de tu celular.',
   ],
+  carwashEnabled: true,
+  shopEnabled: true,
+  barberEnabled: true,
+  carwashDisabledMessage:
+    'Estamos preparando la sección de Pakova Car Wash. Muy pronto vas a poder reservar tu lavado online.',
+  shopDisabledMessage:
+    'Estamos cargando el catálogo y preparando Telephone Shop. ¡Volvé pronto para descubrir todas las novedades!',
+  barberDisabledMessage:
+    'Esta sección se encuentra en proceso. Muy pronto habilitaremos la reserva de turnos online para Pakova Barber.',
 };
 
 const DEMO_CARWASH_APPOINTMENT_IDS = new Set(['PAK-CW-2041', 'PAK-CW-2042', 'PAK-CW-2043']);
@@ -423,6 +439,9 @@ export function getBusinessSettings(): BusinessSettings {
     aboutHighlights: Array.isArray(stored.aboutHighlights)
       ? stored.aboutHighlights
       : DEFAULT_SETTINGS.aboutHighlights,
+    carwashEnabled: typeof stored.carwashEnabled === 'boolean' ? stored.carwashEnabled : true,
+    shopEnabled: typeof stored.shopEnabled === 'boolean' ? stored.shopEnabled : true,
+    barberEnabled: typeof stored.barberEnabled === 'boolean' ? stored.barberEnabled : true,
   };
   if (settings.whatsappNumber === '595983000000') {
     const updatedSettings = { ...settings, whatsappNumber: DEFAULT_SETTINGS.whatsappNumber };
@@ -450,11 +469,11 @@ export interface UnifiedClient {
   servicesUsed: string[];
 }
 
-export function getUnifiedClients(): UnifiedClient[] {
-  const carwash = getStoredCarwashAppointments();
-  const barber = getStoredBarberAppointments();
-  const orders = getStoredShopOrders();
-
+export function buildUnifiedClients(
+  carwash: CarwashAppointmentRecord[],
+  barber: BarberAppointmentRecord[],
+  orders: ShopOrderRecord[],
+): UnifiedClient[] {
   const clientMap = new Map<string, UnifiedClient>();
 
   const getCleanPhone = (phone: string) => phone.replace(/[^\d]/g, '');
@@ -523,6 +542,29 @@ export function getUnifiedClients(): UnifiedClient[] {
   });
 
   return Array.from(clientMap.values()).sort((a, b) => b.totalSpent - a.totalSpent);
+}
+
+export function getUnifiedClients(): UnifiedClient[] {
+  return buildUnifiedClients(
+    getStoredCarwashAppointments(),
+    getStoredBarberAppointments(),
+    getStoredShopOrders(),
+  );
+}
+
+export function saveClientBookingToProfile(booking: BookingAppointment): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const raw = localStorage.getItem('pakova_bookings');
+    const parsed: unknown = raw ? JSON.parse(raw) : [];
+    const current = Array.isArray(parsed)
+      ? parsed.filter((item): item is BookingAppointment => typeof item === 'object' && item !== null && 'id' in item)
+      : [];
+    const withoutDup = current.filter((item) => item.id !== booking.id);
+    localStorage.setItem('pakova_bookings', JSON.stringify([booking, ...withoutDup].slice(0, 50)));
+  } catch (err) {
+    console.warn('No se pudo guardar el resumen del turno en Mis Turnos:', err);
+  }
 }
 
 // Reset to empty booking and service catalogs.

@@ -12,9 +12,12 @@ import { BARBER_STAFF } from '@/data/mockData';
 import { BarberService, BarberStaff, BookedServiceDetail } from '@/types';
 import { createWhatsAppUrl, formatPrice, PAKOVA_WHATSAPP_NUMBER } from '@/utils/whatsapp';
 import {
+  DEFAULT_SETTINGS,
   getStoredBarberServices,
   getStoredBarberStaff,
   saveBarberAppointment,
+  saveClientBookingToProfile,
+  type BusinessSettings,
 } from '@/lib/adminStore';
 import { loadBusinessSettings } from '@/lib/businessSettings';
 import {
@@ -26,6 +29,7 @@ import {
 import { submitPublicForm } from '@/lib/publicSubmissions';
 import { getBarberOccupiedSlots } from '@/lib/barberAvailability';
 import { TurnstileField } from '@/components/TurnstileField';
+import { SectionInProgressView } from '@/components/SectionInProgressView';
 import {
   getBarberTimeSlots,
   getUpcomingBarberDates,
@@ -46,14 +50,33 @@ export default function BarberiaPage() {
   const selectedServiceDuration = selectedServices.reduce((total, service) => total + service.durationMinutes, 0);
   const [allowStaffSelection, setAllowStaffSelection] = useState(false);
   const [barberWhatsapp, setBarberWhatsapp] = useState(PAKOVA_WHATSAPP_NUMBER);
+  const [sectionEnabled, setSectionEnabled] = useState(true);
+  const [disabledMessage, setDisabledMessage] = useState(DEFAULT_SETTINGS.barberDisabledMessage);
+  const [isSettingsLoaded, setIsSettingsLoaded] = useState(false);
   const canChooseBarber = allowStaffSelection && staffList.length > 1;
 
   useEffect(() => {
-    void loadBusinessSettings().then((settings) => {
-      if (settings.whatsappNumber) {
-        setBarberWhatsapp(settings.whatsappNumber);
-      }
-    });
+    let active = true;
+    const syncSettings = () => {
+      void loadBusinessSettings()
+        .then((settings: BusinessSettings) => {
+          if (!active) return;
+          if (settings.whatsappNumber) {
+            setBarberWhatsapp(settings.whatsappNumber);
+          }
+          setSectionEnabled(settings.barberEnabled);
+          setDisabledMessage(settings.barberDisabledMessage);
+        })
+        .finally(() => {
+          if (active) setIsSettingsLoaded(true);
+        });
+    };
+    syncSettings();
+    window.addEventListener('pakova_storage_update', syncSettings);
+    return () => {
+      active = false;
+      window.removeEventListener('pakova_storage_update', syncSettings);
+    };
   }, []);
 
   useEffect(() => {
@@ -240,6 +263,18 @@ export default function BarberiaPage() {
       }
 
       setConfirmedId(appointmentId);
+      saveClientBookingToProfile({
+        id: appointmentId,
+        serviceType: 'barberia',
+        serviceName: confirmedServices.map((service) => service.name).join(', '),
+        staffName: barber.name,
+        clientName: clientName.trim(),
+        clientPhone: clientPhone.trim(),
+        date: selectedDateLabel,
+        time: selectedTime,
+        price: confirmedPrice,
+        status: 'confirmado',
+      });
       void loadAvailability();
 
       const whatsappMessage = `
@@ -343,6 +378,19 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Barber 
       </section>
 
       {/* Main Booking Form */}
+      {!isSettingsLoaded ? (
+        <main className="flex-1 max-w-6xl mx-auto w-full px-4 sm:px-6 py-8 sm:py-12">
+          <div className="rounded-2xl border border-white/[0.08] bg-[#111318] p-8 text-center text-sm text-gray-400">
+            Cargando Pakova Barber...
+          </div>
+        </main>
+      ) : !sectionEnabled ? (
+        <SectionInProgressView
+          section="barberia"
+          message={disabledMessage}
+          whatsappNumber={barberWhatsapp}
+        />
+      ) : (
       <main className="flex-1 max-w-6xl mx-auto w-full px-4 sm:px-6 py-8 sm:py-12">
         {isServicesLoading ? (
           <div className="rounded-2xl border border-white/[0.08] bg-[#111318] p-8 text-center text-sm text-gray-400">
@@ -714,6 +762,7 @@ _Hola! Acabo de registrar el turno #${appointmentId} en la web de Pakova Barber 
         </div>
         )}
       </main>
+      )}
 
       {/* Compact Footer */}
       <footer className="w-full bg-[#08090B] border-t border-white/[0.08] py-6 px-6 text-center text-xs text-gray-500">

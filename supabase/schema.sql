@@ -144,6 +144,12 @@ CREATE TABLE IF NOT EXISTS public.business_settings (
   about_barber_title TEXT NOT NULL,
   about_barber_description TEXT NOT NULL,
   about_highlights TEXT[] NOT NULL DEFAULT '{}',
+  carwash_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+  shop_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+  barber_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+  carwash_disabled_message TEXT NOT NULL DEFAULT 'Estamos preparando la sección de Pakova Car Wash. Muy pronto vas a poder reservar tu lavado online.',
+  shop_disabled_message TEXT NOT NULL DEFAULT 'Estamos cargando el catálogo y preparando Telephone Shop. ¡Volvé pronto para descubrir todas las novedades!',
+  barber_disabled_message TEXT NOT NULL DEFAULT 'Esta sección se encuentra en proceso. Muy pronto habilitaremos la reserva de turnos online para Pakova Barber.',
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 

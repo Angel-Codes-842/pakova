@@ -1,8 +1,9 @@
 ﻿'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { loadBusinessSettings } from '@/lib/businessSettings';
 import {
   Calendar,
   ShoppingBag,
@@ -16,12 +17,38 @@ import {
   Star,
   Shirt,
   Flame,
+  Clock,
 } from 'lucide-react';
 
 export const HeroTriptych: React.FC = () => {
   const router = useRouter();
   const [activeHover, setActiveHover] = useState<'carwash' | 'shop' | 'barber' | null>(null);
   const [mobileTab, setMobileTab] = useState<'carwash' | 'shop' | 'barber'>('carwash');
+  const [availability, setAvailability] = useState({
+    carwash: true,
+    shop: true,
+    barber: true,
+  });
+
+  useEffect(() => {
+    let active = true;
+    const sync = () => {
+      void loadBusinessSettings().then((settings) => {
+        if (!active) return;
+        setAvailability({
+          carwash: settings.carwashEnabled,
+          shop: settings.shopEnabled,
+          barber: settings.barberEnabled,
+        });
+      });
+    };
+    sync();
+    window.addEventListener('pakova_storage_update', sync);
+    return () => {
+      active = false;
+      window.removeEventListener('pakova_storage_update', sync);
+    };
+  }, []);
   const touchStartX = useRef<number | null>(null);
   const mobileTabs = ['carwash', 'shop', 'barber'] as const;
   const mobileTabLabels = {
@@ -233,9 +260,18 @@ export const HeroTriptych: React.FC = () => {
                 href="/carwash"
                 className="w-full py-3 px-5 rounded-xl border border-[#20BFFF] bg-[#08090B]/90 text-[#20BFFF] hover:bg-[#20BFFF] hover:text-[#08090B] font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all duration-300 shadow-lg pointer-events-auto active:scale-95"
               >
-                <Calendar className="icon-sm stroke-[1.8]" />
-                <span>Reservar Lavado</span>
-                <ArrowRight className="icon-sm" />
+                {availability.carwash ? (
+                  <>
+                    <Calendar className="icon-sm stroke-[1.8]" />
+                    <span>Reservar Lavado</span>
+                    <ArrowRight className="icon-sm" />
+                  </>
+                ) : (
+                  <>
+                    <Clock className="icon-sm stroke-[1.8]" />
+                    <span>En Proceso</span>
+                  </>
+                )}
               </Link>
             </div>
           </div>
@@ -291,9 +327,18 @@ export const HeroTriptych: React.FC = () => {
                 href="/tienda"
                 className="w-full py-3 px-5 rounded-xl border border-[#E32636] bg-[#08090B]/90 text-[#E32636] hover:bg-[#E32636] hover:text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all duration-300 shadow-lg pointer-events-auto active:scale-95"
               >
-                <ShoppingBag className="icon-sm stroke-[1.8]" />
-                <span>Explorar Tienda</span>
-                <ArrowRight className="icon-sm" />
+                {availability.shop ? (
+                  <>
+                    <ShoppingBag className="icon-sm stroke-[1.8]" />
+                    <span>Explorar Tienda</span>
+                    <ArrowRight className="icon-sm" />
+                  </>
+                ) : (
+                  <>
+                    <Clock className="icon-sm stroke-[1.8]" />
+                    <span>En Proceso</span>
+                  </>
+                )}
               </Link>
             </div>
           </div>
@@ -347,9 +392,18 @@ export const HeroTriptych: React.FC = () => {
                 href="/barberia"
                 className="w-full py-3 px-5 rounded-xl border border-[#F5C542] bg-[#08090B]/90 text-[#F5C542] hover:bg-[#F5C542] hover:text-[#08090B] font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all duration-300 shadow-lg pointer-events-auto active:scale-95"
               >
-                <Calendar className="icon-sm stroke-[1.8]" />
-                <span>Agendar Turno</span>
-                <ArrowRight className="icon-sm" />
+                {availability.barber ? (
+                  <>
+                    <Calendar className="icon-sm stroke-[1.8]" />
+                    <span>Agendar Turno</span>
+                    <ArrowRight className="icon-sm" />
+                  </>
+                ) : (
+                  <>
+                    <Clock className="icon-sm stroke-[1.8]" />
+                    <span>En Proceso</span>
+                  </>
+                )}
               </Link>
             </div>
           </div>
@@ -419,9 +473,18 @@ export const HeroTriptych: React.FC = () => {
                   href="/carwash"
                   className="w-full py-3.5 rounded-xl border border-[#20BFFF] bg-[#20BFFF] text-[#08090B] font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2"
                 >
-                  <Calendar className="icon-sm" />
-                  <span>Reservar Lavado</span>
-                  <ArrowRight className="icon-sm" />
+                  {availability.carwash ? (
+                    <>
+                      <Calendar className="icon-sm" />
+                      <span>Reservar Lavado</span>
+                      <ArrowRight className="icon-sm" />
+                    </>
+                  ) : (
+                    <>
+                      <Clock className="icon-sm" />
+                      <span>En Proceso</span>
+                    </>
+                  )}
                 </Link>
               </div>
             </>
@@ -467,9 +530,18 @@ export const HeroTriptych: React.FC = () => {
                   href="/tienda"
                   className="w-full py-3.5 rounded-xl border border-[#E32636] bg-[#E32636] text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2"
                 >
-                  <ShoppingBag className="icon-sm" />
-                  <span>Explorar Tienda</span>
-                  <ArrowRight className="icon-sm" />
+                  {availability.shop ? (
+                    <>
+                      <ShoppingBag className="icon-sm" />
+                      <span>Explorar Tienda</span>
+                      <ArrowRight className="icon-sm" />
+                    </>
+                  ) : (
+                    <>
+                      <Clock className="icon-sm" />
+                      <span>En Proceso</span>
+                    </>
+                  )}
                 </Link>
               </div>
             </>
@@ -513,9 +585,18 @@ export const HeroTriptych: React.FC = () => {
                   href="/barberia"
                   className="w-full py-3.5 rounded-xl border border-[#F5C542] bg-[#F5C542] text-[#08090B] font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2"
                 >
-                  <Calendar className="icon-sm" />
-                  <span>Agendar Turno</span>
-                  <ArrowRight className="icon-sm" />
+                  {availability.barber ? (
+                    <>
+                      <Calendar className="icon-sm" />
+                      <span>Agendar Turno</span>
+                      <ArrowRight className="icon-sm" />
+                    </>
+                  ) : (
+                    <>
+                      <Clock className="icon-sm" />
+                      <span>En Proceso</span>
+                    </>
+                  )}
                 </Link>
               </div>
             </>

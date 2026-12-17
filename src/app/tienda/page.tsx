@@ -21,12 +21,13 @@ import {
 import { STORE_PRODUCTS } from '@/data/mockData';
 import { CartItem, Product, ProductVariant } from '@/types';
 import { createWhatsAppUrl, formatPrice, PAKOVA_WHATSAPP_NUMBER } from '@/utils/whatsapp';
-import { getStoredProducts, saveShopOrder } from '@/lib/adminStore';
+import { DEFAULT_SETTINGS, getStoredProducts, saveShopOrder, type BusinessSettings } from '@/lib/adminStore';
 import { loadBusinessSettings } from '@/lib/businessSettings';
 import { getActiveShopProducts, isSupabaseConfigured } from '@/lib/supabase';
 import { submitPublicForm } from '@/lib/publicSubmissions';
 import { TurnstileField } from '@/components/TurnstileField';
 import { ProductDetailModal } from '@/components/ProductDetailModal';
+import { SectionInProgressView } from '@/components/SectionInProgressView';
 import {
   getCartItemDisplayLabel,
   getCartItemDisplayName,
@@ -50,13 +51,32 @@ export default function TiendaPage() {
   const [addedCartKey, setAddedCartKey] = useState<string | null>(null);
   const [detailProduct, setDetailProduct] = useState<Product | null>(null);
   const [shopWhatsapp, setShopWhatsapp] = useState<string>(PAKOVA_WHATSAPP_NUMBER);
+  const [sectionEnabled, setSectionEnabled] = useState(true);
+  const [disabledMessage, setDisabledMessage] = useState(DEFAULT_SETTINGS.shopDisabledMessage);
+  const [isSettingsLoaded, setIsSettingsLoaded] = useState(false);
 
   useEffect(() => {
-    void loadBusinessSettings().then((settings) => {
-      if (settings.whatsappNumber) {
-        setShopWhatsapp(settings.whatsappNumber);
-      }
-    });
+    let active = true;
+    const syncSettings = () => {
+      void loadBusinessSettings()
+        .then((settings: BusinessSettings) => {
+          if (!active) return;
+          if (settings.whatsappNumber) {
+            setShopWhatsapp(settings.whatsappNumber);
+          }
+          setSectionEnabled(settings.shopEnabled);
+          setDisabledMessage(settings.shopDisabledMessage);
+        })
+        .finally(() => {
+          if (active) setIsSettingsLoaded(true);
+        });
+    };
+    syncSettings();
+    window.addEventListener('pakova_storage_update', syncSettings);
+    return () => {
+      active = false;
+      window.removeEventListener('pakova_storage_update', syncSettings);
+    };
   }, []);
 
   // Load the public catalog from Supabase when configured.
@@ -301,7 +321,7 @@ _Hola! Acabo de registrar el pedido #${orderId} en la web de Telephone Shop y qu
       window.open(url, '_blank');
     } catch (err) {
       console.error('Error al registrar pedido:', err);
-      alert('Hubo un inconveniente al registrar el pedido, por favor intente nuevamente.');
+      alert(err instanceof Error ? err.message : 'Hubo un inconveniente al registrar el pedido, por favor intente nuevamente.');
     } finally {
       setIsSubmitting(false);
       if (isSupabaseConfigured) {
@@ -396,6 +416,19 @@ _Hola! Acabo de registrar el pedido #${orderId} en la web de Telephone Shop y qu
       </section>
 
       {/* Main E-Commerce Content */}
+      {!isSettingsLoaded ? (
+        <main className="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 py-8">
+          <div className="rounded-2xl border border-white/[0.08] bg-[#111318] p-8 text-center text-sm text-gray-400">
+            Cargando Telephone Shop...
+          </div>
+        </main>
+      ) : !sectionEnabled ? (
+        <SectionInProgressView
+          section="tienda"
+          message={disabledMessage}
+          whatsappNumber={shopWhatsapp}
+        />
+      ) : (
       <main className="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 py-8">
         
         {/* Categories Bar */}
@@ -577,6 +610,7 @@ _Hola! Acabo de registrar el pedido #${orderId} en la web de Telephone Shop y qu
         )}
 
       </main>
+      )}
 
       {/* Cart Drawer (WhatsApp Checkout Flow) */}
       {isCartOpen && (

@@ -281,7 +281,13 @@ function validBusinessSettings(value: unknown): value is BusinessSettings {
     isText(value.aboutBarberDescription, 1, 500) &&
     Array.isArray(value.aboutHighlights) &&
     value.aboutHighlights.length <= 10 &&
-    value.aboutHighlights.every((item) => isText(item, 1, 300))
+    value.aboutHighlights.every((item) => isText(item, 1, 300)) &&
+    typeof value.carwashEnabled === 'boolean' &&
+    typeof value.shopEnabled === 'boolean' &&
+    typeof value.barberEnabled === 'boolean' &&
+    isText(value.carwashDisabledMessage, 1, 500) &&
+    isText(value.shopDisabledMessage, 1, 500) &&
+    isText(value.barberDisabledMessage, 1, 500)
   );
 }
 
@@ -631,7 +637,7 @@ export async function POST(request: Request) {
           : (product.volumeMl?.trim() || null);
         const summaryInStock = hasVariants ? availableVariants.length > 0 : product.inStock;
 
-        const { error } = await client.from('shop_products').upsert({
+        const basePayload = {
           id: product.id,
           name: product.name.trim(),
           category: product.category,
@@ -642,9 +648,24 @@ export async function POST(request: Request) {
           image_url: product.image.trim(),
           in_stock: summaryInStock,
           is_featured: product.featured === true,
+        };
+
+        const { error } = await client.from('shop_products').upsert({
+          ...basePayload,
           variants: normalizedVariants,
           specs: normalizedSpecs,
         });
+        if (error && (error.code === '42703' || error.code === 'PGRST204' || /does not exist|schema cache/i.test(error.message || ''))) {
+          if (normalizedVariants.length > 0 || normalizedSpecs.length > 0) {
+            return invalidRequest(
+              'Falta aplicar la migración 20261216120000 en Supabase para guardar variantes por ml y especificaciones.',
+              400,
+            );
+          }
+          const fallback = await client.from('shop_products').upsert(basePayload);
+          if (fallback.error) return databaseFailure('Could not save shop product:', fallback.error);
+          return NextResponse.json({ data: true }, { headers: { 'Cache-Control': 'no-store' } });
+        }
         if (error) return databaseFailure('Could not save shop product:', error);
         return NextResponse.json({ data: true }, { headers: { 'Cache-Control': 'no-store' } });
       }
@@ -666,6 +687,14 @@ export async function POST(request: Request) {
           .from('shop_products')
           .select('id, name, category, volume_ml, brand, price, description, image_url, in_stock, is_featured, variants, specs')
           .order('created_at', { ascending: true });
+        if (error && (error.code === '42703' || error.code === 'PGRST204' || /does not exist|schema cache/i.test(error.message || ''))) {
+          const fallback = await client
+            .from('shop_products')
+            .select('id, name, category, volume_ml, brand, price, description, image_url, in_stock, is_featured')
+            .order('created_at', { ascending: true });
+          if (fallback.error) return databaseFailure('Could not load shop products:', fallback.error);
+          return NextResponse.json({ data: fallback.data || [] }, { headers: { 'Cache-Control': 'no-store' } });
+        }
         if (error) return databaseFailure('Could not load shop products:', error);
         return NextResponse.json({ data: data || [] }, { headers: { 'Cache-Control': 'no-store' } });
       }
@@ -695,7 +724,7 @@ export async function POST(request: Request) {
         if (!validBusinessSettings(settings)) {
           return invalidRequest('Los ajustes del negocio no son válidos.');
         }
-        const { error } = await client.from('business_settings').upsert({
+        const baseSettingsPayload = {
           id: 1,
           business_name: settings.businessName.trim(),
           whatsapp_number: settings.whatsappNumber.trim(),
@@ -714,7 +743,27 @@ export async function POST(request: Request) {
           about_barber_description: settings.aboutBarberDescription.trim(),
           about_highlights: settings.aboutHighlights.map((item) => item.trim()),
           updated_at: new Date().toISOString(),
+        };
+        const { error } = await client.from('business_settings').upsert({
+          ...baseSettingsPayload,
+          carwash_enabled: settings.carwashEnabled,
+          shop_enabled: settings.shopEnabled,
+          barber_enabled: settings.barberEnabled,
+          carwash_disabled_message: settings.carwashDisabledMessage.trim(),
+          shop_disabled_message: settings.shopDisabledMessage.trim(),
+          barber_disabled_message: settings.barberDisabledMessage.trim(),
         });
+        if (error && (error.code === '42703' || error.code === 'PGRST204' || /does not exist|schema cache/i.test(error.message || ''))) {
+          if (!settings.carwashEnabled || !settings.shopEnabled || !settings.barberEnabled) {
+            return invalidRequest(
+              'Falta aplicar la migración 20261217110000_section_availability.sql en Supabase para deshabilitar secciones.',
+              400,
+            );
+          }
+          const fallback = await client.from('business_settings').upsert(baseSettingsPayload);
+          if (fallback.error) return databaseFailure('Could not save business settings:', fallback.error);
+          return NextResponse.json({ data: true }, { headers: { 'Cache-Control': 'no-store' } });
+        }
         if (error) return databaseFailure('Could not save business settings:', error);
         return NextResponse.json({ data: true }, { headers: { 'Cache-Control': 'no-store' } });
       }
